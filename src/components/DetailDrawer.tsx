@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AIRLINES, formatPrice } from "@/data/airlines";
+import { formatPrice, getAirlineLabel } from "@/data/airlines";
 import { CountryFlag } from "@/components/CountryFlag";
 import { getDestinationPhoto } from "@/data/destinationsMedia";
 import { buildBookingLinks } from "@/lib/booking";
@@ -68,7 +68,11 @@ export function DetailDrawer({
 
   const { deal, matchingChips, bestChip, dealScore } = item;
   const activeChip = selectedChip ?? bestChip;
-  const activeAirline = AIRLINES[activeChip.airlineCode];
+  const activeAirlineName = getAirlineLabel(
+    activeChip.airlineCode,
+    locale,
+    activeChip.airlineName
+  );
   const bookingLinks = buildBookingLinks(
     deal.origin,
     deal.destination,
@@ -189,8 +193,8 @@ export function DetailDrawer({
                   </div>
                   <div className="text-[10px] text-zinc-400 mt-0.5">
                     {isZh
-                      ? `${AIRLINES[cheapestLcc.airlineCode]?.nameZh ?? cheapestLcc.airlineCode} · 手提 7kg`
-                      : `${AIRLINES[cheapestLcc.airlineCode]?.nameEn ?? cheapestLcc.airlineCode} · Carry-on`}
+                      ? `${getAirlineLabel(cheapestLcc.airlineCode, locale, cheapestLcc.airlineName)} · 手提 7kg`
+                      : `${getAirlineLabel(cheapestLcc.airlineCode, locale, cheapestLcc.airlineName)} · Carry-on`}
                   </div>
                 </div>
               )}
@@ -220,8 +224,8 @@ export function DetailDrawer({
                   </div>
                   <div className="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">
                     {isZh
-                      ? `${AIRLINES[cheapestFsc.airlineCode]?.nameZh ?? cheapestFsc.airlineCode} · 包餐飲寄艙`
-                      : `${AIRLINES[cheapestFsc.airlineCode]?.nameEn ?? cheapestFsc.airlineCode} · Meals & Bag`}
+                      ? `${getAirlineLabel(cheapestFsc.airlineCode, locale, cheapestFsc.airlineName)} · 包餐飲寄艙`
+                      : `${getAirlineLabel(cheapestFsc.airlineCode, locale, cheapestFsc.airlineName)} · Meals & Bag`}
                   </div>
                 </div>
               )}
@@ -245,7 +249,7 @@ export function DetailDrawer({
                 <div className="mt-1 flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
                   <span className="inline-flex items-center gap-1">
                     <Plane className="h-3 w-3" />
-                    {isZh ? activeAirline?.nameZh : activeAirline?.nameEn} ({activeChip.carrierType})
+                    {activeAirlineName} ({activeChip.carrierType})
                   </span>
                   <span>·</span>
                   <span>{activeChip.stops === 0 ? (isZh ? "直航" : "Direct") : (isZh ? "1 程轉機" : "1 stop")}</span>

@@ -1,6 +1,6 @@
 "use client";
 
-import { AIRLINES, formatPrice } from "@/data/airlines";
+import { formatPrice, getAirlineLabel } from "@/data/airlines";
 import { CountryFlag } from "@/components/CountryFlag";
 import { chipEffectivePrice, type EvaluatedDeal } from "@/lib/filterEngine";
 import { formatDuration, formatShortDate } from "@/lib/i18n";
@@ -24,7 +24,11 @@ export function DealCard({
 }: DealCardProps) {
   const isZh = locale === "zh-HK";
   const { deal, matchingChips, bestChip, bestPriceHkd, discountPct, isSteal } = item;
-  const bestAirline = AIRLINES[bestChip.airlineCode];
+  const bestAirlineLabel = getAirlineLabel(
+    bestChip.airlineCode,
+    locale,
+    bestChip.airlineName
+  );
 
   const topDates = [...matchingChips]
     .sort(
@@ -105,7 +109,7 @@ export function DealCard({
                 {" · "}
                 {formatDuration(bestChip.flightMinutes, locale)}
                 {" · "}
-                {isZh ? bestAirline?.nameZh : bestAirline?.nameEn}
+                {bestAirlineLabel}
               </span>
             </div>
           </div>

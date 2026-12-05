@@ -1,6 +1,6 @@
 "use client";
 
-import { AIRLINES, formatPrice } from "@/data/airlines";
+import { formatPrice, getAirlineLabel } from "@/data/airlines";
 import { CountryFlag } from "@/components/CountryFlag";
 import { getDestinationPhoto } from "@/data/destinationsMedia";
 import type { EvaluatedDeal } from "@/lib/filterEngine";
@@ -45,7 +45,11 @@ export function TopStealsStrip({
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {top3.map((item) => {
           const { deal, bestChip, bestPriceHkd, discountPct } = item;
-          const airline = AIRLINES[bestChip.airlineCode];
+          const airlineLabel = getAirlineLabel(
+            bestChip.airlineCode,
+            locale,
+            bestChip.airlineName
+          );
           const photoUrl = getDestinationPhoto(deal.destination, deal.region);
 
           return (
@@ -110,7 +114,7 @@ export function TopStealsStrip({
                     {formatShortDate(bestChip.departDate, locale)} · {bestChip.days}
                     {isZh ? "日" : "d"}
                     {includeBag20kg ? " · 20kg" : ""}
-                    {airline ? ` · ${isZh ? airline.nameZh : airline.nameEn}` : ""}
+                    {` · ${airlineLabel}`}
                   </span>
                 </div>
                 <span className="inline-flex items-center gap-0.5 font-medium text-blue-600 dark:text-blue-400 shrink-0 group-hover:translate-x-0.5 transition-transform">

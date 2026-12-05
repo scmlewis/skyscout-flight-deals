@@ -441,13 +441,17 @@ export function FlightDealsApp() {
                       ? isZh
                         ? "示範票價 (未連接即時 API)"
                         : "Demo Fares"
-                      : dataSource === "serpapi"
+                      : dataSource === "hybrid"
                         ? isZh
-                          ? "即時票價 · Google Flights"
-                          : "Live · Google Flights"
-                        : isZh
-                          ? "即時票價 · Travelpayouts"
-                          : "Live · Travelpayouts"}
+                          ? "即時票價 · Google + Travelpayouts"
+                          : "Live · Google + Travelpayouts"
+                        : dataSource === "serpapi"
+                          ? isZh
+                            ? "即時票價 · Google Flights"
+                            : "Live · Google Flights"
+                          : isZh
+                            ? "即時票價 · Travelpayouts"
+                            : "Live · Travelpayouts"}
                   </span>
                 </div>
                 <span className="text-xs text-zinc-400 dark:text-zinc-500">

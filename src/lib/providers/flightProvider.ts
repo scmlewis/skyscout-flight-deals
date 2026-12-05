@@ -3,7 +3,16 @@ import { getDealsForOrigin } from "@/data/deals";
 import { matchHolidayTag } from "@/lib/holidays";
 import type { FareDateChip, OriginCode, PriceTier, RouteDeal } from "@/types/flight";
 
-export type DataSourceMode = "serpapi" | "travelpayouts" | "demo";
+export type DataSourceMode = "hybrid" | "serpapi" | "travelpayouts" | "demo";
+
+const ORIGIN_GL_MAP: Record<OriginCode, string> = {
+  HKG: "hk",
+  MFM: "mo",
+  SZX: "hk",
+  CAN: "hk",
+  TPE: "tw",
+  SIN: "sg",
+};
 
 export interface DealsFetchResult {
   origin: OriginCode;
@@ -53,7 +62,7 @@ async function fetchFromSerpApi(
     url.searchParams.set("departure_id", origin);
     url.searchParams.set("currency", "HKD");
     url.searchParams.set("hl", "zh-tw");
-    url.searchParams.set("gl", "hk");
+    url.searchParams.set("gl", ORIGIN_GL_MAP[origin] ?? "hk");
     url.searchParams.set("type", "1"); // Round trip
     url.searchParams.set("api_key", apiKey);
 
@@ -95,6 +104,7 @@ async function fetchFromSerpApi(
         basePriceHkd: Math.round(row.flight_price),
         bagFee20kgHkd,
         airlineCode: airline?.code ?? (airlineCode || "CX"),
+        airlineName: row.airline,
         carrierType,
         stops,
         flightMinutes: row.flight_duration ?? ref?.bestFlightMinutes ?? 240,
@@ -233,36 +243,99 @@ async function fetchFromTravelpayouts(
   }
 }
 
+function mergeSerpAndTravelpayouts(
+  serpDeals: RouteDeal[],
+  tpDeals: RouteDeal[]
+): RouteDeal[] {
+  const tpByDest = new Map(tpDeals.map((d) => [d.destination, d]));
+  const seenDests = new Set<string>();
+  const merged: RouteDeal[] = [];
+
+  for (const sDeal of serpDeals) {
+    seenDests.add(sDeal.destination);
+    const tpDeal = tpByDest.get(sDeal.destination);
+    if (!tpDeal) {
+      merged.push(sDeal);
+      continue;
+    }
+
+    const chipByKey = new Map<string, FareDateChip>();
+    for (const c of tpDeal.chips) {
+      chipByKey.set(`${c.departDate}-${c.returnDate}`, c);
+    }
+    // Prefer SerpApi's live fare when exact same date pair exists
+    for (const c of sDeal.chips) {
+      chipByKey.set(`${c.departDate}-${c.returnDate}`, c);
+    }
+
+    const chips = Array.from(chipByKey.values()).sort((a, b) =>
+      a.departDate.localeCompare(b.departDate)
+    );
+    const lowest = Math.min(...chips.map((c) => c.basePriceHkd));
+    const lccChip = chips.find((c) => c.carrierType === "LCC");
+    const fscChip = chips.find((c) => c.carrierType === "FSC");
+
+    merged.push({
+      ...sDeal,
+      historicLowHkd: Math.min(sDeal.historicLowHkd, tpDeal.historicLowHkd, lowest),
+      hasDirect: chips.some((c) => c.stops === 0),
+      bestFlightMinutes: Math.min(...chips.map((c) => c.flightMinutes)),
+      cheapestLccCode: sDeal.cheapestLccCode ?? lccChip?.airlineCode ?? tpDeal.cheapestLccCode,
+      cheapestFscCode: sDeal.cheapestFscCode ?? fscChip?.airlineCode ?? tpDeal.cheapestFscCode,
+      priceHistory:
+        sDeal.priceHistory.length >= 2 ? sDeal.priceHistory : tpDeal.priceHistory,
+      chips,
+    });
+  }
+
+  for (const tpDeal of tpDeals) {
+    if (!seenDests.has(tpDeal.destination)) {
+      merged.push(tpDeal);
+    }
+  }
+
+  return merged;
+}
+
 // ---------------------------------------------------------------------------
-// Unified Provider Entrypoint (SerpApi > Travelpayouts > Demo Snapshot)
+// Unified Provider Entrypoint (Hybrid > SerpApi > Travelpayouts > Demo)
 // ---------------------------------------------------------------------------
 export async function fetchDealsWithFallback(
   origin: OriginCode
 ): Promise<DealsFetchResult> {
   const serpKey = process.env.SERPAPI_KEY;
-  if (serpKey) {
-    const serpDeals = await fetchFromSerpApi(origin, serpKey);
-    if (serpDeals) {
-      return {
-        origin,
-        source: "serpapi",
-        fetchedAt: new Date().toISOString(),
-        deals: serpDeals,
-      };
-    }
+  const tpToken = process.env.TRAVELPAYOUTS_TOKEN;
+
+  const [serpDeals, tpDeals] = await Promise.all([
+    serpKey ? fetchFromSerpApi(origin, serpKey) : Promise.resolve(null),
+    tpToken ? fetchFromTravelpayouts(origin, tpToken) : Promise.resolve(null),
+  ]);
+
+  if (serpDeals && tpDeals) {
+    return {
+      origin,
+      source: "hybrid",
+      fetchedAt: new Date().toISOString(),
+      deals: mergeSerpAndTravelpayouts(serpDeals, tpDeals),
+    };
   }
 
-  const tpToken = process.env.TRAVELPAYOUTS_TOKEN;
-  if (tpToken) {
-    const tpDeals = await fetchFromTravelpayouts(origin, tpToken);
-    if (tpDeals) {
-      return {
-        origin,
-        source: "travelpayouts",
-        fetchedAt: new Date().toISOString(),
-        deals: tpDeals,
-      };
-    }
+  if (serpDeals) {
+    return {
+      origin,
+      source: "serpapi",
+      fetchedAt: new Date().toISOString(),
+      deals: serpDeals,
+    };
+  }
+
+  if (tpDeals) {
+    return {
+      origin,
+      source: "travelpayouts",
+      fetchedAt: new Date().toISOString(),
+      deals: tpDeals,
+    };
   }
 
   return {

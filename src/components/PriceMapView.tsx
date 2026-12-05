@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import "leaflet/dist/leaflet.css";
 import type * as LeafletNS from "leaflet";
-import { AIRLINES, formatPrice } from "@/data/airlines";
+import { formatPrice, getAirlineLabel } from "@/data/airlines";
 import { chipEffectivePrice, type EvaluatedDeal } from "@/lib/filterEngine";
 import { formatDuration, formatShortDate, REGION_LABELS } from "@/lib/i18n";
 import type { DataSourceMode } from "@/lib/providers/flightProvider";
@@ -484,9 +484,11 @@ export function PriceMapView({
             <div className="mt-2.5 pt-2.5 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
               <span className="inline-flex items-center gap-1">
                 <Plane className="h-3 w-3" />
-                {isZh
-                  ? AIRLINES[hoveredItem.bestChip.airlineCode]?.nameZh
-                  : AIRLINES[hoveredItem.bestChip.airlineCode]?.nameEn}
+                {getAirlineLabel(
+                  hoveredItem.bestChip.airlineCode,
+                  locale,
+                  hoveredItem.bestChip.airlineName
+                )}
               </span>
               <span className="font-medium text-zinc-700 dark:text-zinc-200">
                 {formatShortDate(hoveredItem.bestChip.departDate, locale)} ·{" "}

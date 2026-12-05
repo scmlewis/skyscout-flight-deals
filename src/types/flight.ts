@@ -41,6 +41,7 @@ export interface FareDateChip {
   basePriceHkd: number; // Bare roundtrip fare in HKD
   bagFee20kgHkd: number; // 0 if included
   airlineCode: string;
+  airlineName?: string;
   carrierType: CarrierType;
   stops: 0 | 1;
   flightMinutes: number;

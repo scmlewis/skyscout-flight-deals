@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AIRLINES, formatPrice } from "@/data/airlines";
+import { formatPrice, getAirlineLabel } from "@/data/airlines";
 import { CountryFlag } from "@/components/CountryFlag";
 import { PUBLIC_HOLIDAY_PRESETS } from "@/lib/holidays";
 import { chipEffectivePrice, type EvaluatedDeal } from "@/lib/filterEngine";
@@ -184,7 +184,11 @@ export function LeaveOptimizerView({
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {matchingDeals.map(({ item, chip, effPrice }) => {
-                  const airline = AIRLINES[chip.airlineCode];
+                  const airlineLabel = getAirlineLabel(
+                    chip.airlineCode,
+                    locale,
+                    chip.airlineName
+                  );
                   return (
                     <button
                       key={`${holiday.id}-${item.deal.id}`}
@@ -207,7 +211,7 @@ export function LeaveOptimizerView({
                           {isZh ? "日" : "d"}
                         </div>
                         <div className="mt-0.5 text-[10px] text-zinc-400">
-                          {isZh ? airline?.nameZh : airline?.nameEn} ({chip.carrierType})
+                          {airlineLabel} ({chip.carrierType})
                         </div>
                       </div>
 
