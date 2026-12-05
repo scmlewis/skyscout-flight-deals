@@ -34,6 +34,21 @@
   border: none !important;
 }
 
+/* Fix sub-pixel white tile seam lines in Leaflet across fractional DPR / Tailwind preflight */
+.leaflet-container {
+  background: #d0cfd3 !important;
+}
+
+.dark .leaflet-container {
+  background: #222222 !important;
+}
+
+.leaflet-tile-container img {
+  width: 256.5px !important;
+  height: 256.5px !important;
+  max-width: none !important;
+}
+
 .dark .leaflet-control-attribution {
   background: rgba(9, 9, 11, 0.78) !important;
   color: #a1a1aa !important;

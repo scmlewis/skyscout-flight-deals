@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { AIRLINES, formatPrice } from "@/data/airlines";
+import { CountryFlag } from "@/components/CountryFlag";
 import { PUBLIC_HOLIDAY_PRESETS } from "@/lib/holidays";
 import { chipEffectivePrice, type EvaluatedDeal } from "@/lib/filterEngine";
 import { formatFullDate } from "@/lib/i18n";
@@ -172,6 +173,7 @@ export function LeaveOptimizerView({
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
+                          <CountryFlag countryEn={item.deal.countryEn} size={15} />
                           <span className="text-xs font-semibold text-zinc-950 dark:text-white truncate">
                             {isZh ? item.deal.cityZh : item.deal.cityEn}
                           </span>

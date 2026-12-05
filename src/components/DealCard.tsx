@@ -1,6 +1,7 @@
 "use client";
 
 import { AIRLINES, formatPrice } from "@/data/airlines";
+import { CountryFlag } from "@/components/CountryFlag";
 import { buildBookingLinks } from "@/lib/booking";
 import { chipEffectivePrice, type EvaluatedDeal } from "@/lib/filterEngine";
 import { formatChipDate, formatDuration } from "@/lib/i18n";
@@ -74,9 +75,12 @@ export function DealCard({
                 {deal.destination}
               </span>
             </div>
-            <h3 className="mt-0.5 text-[16px] font-semibold tracking-tight text-zinc-950 dark:text-zinc-50 truncate">
-              {isZh ? deal.cityZh : deal.cityEn}
-            </h3>
+            <div className="mt-1 flex items-center gap-2 min-w-0">
+              <CountryFlag countryEn={deal.countryEn} size={18} />
+              <h3 className="text-[16px] font-semibold tracking-tight text-zinc-950 dark:text-zinc-50 truncate">
+                {isZh ? deal.cityZh : deal.cityEn}
+              </h3>
+            </div>
             <div className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">
               <span className="px-1 py-0.2 rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 font-mono text-[10px] font-semibold text-zinc-700 dark:text-zinc-300 shrink-0">
                 {bestChip.airlineCode}

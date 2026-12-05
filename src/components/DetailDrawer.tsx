@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AIRLINES, formatPrice } from "@/data/airlines";
+import { CountryFlag } from "@/components/CountryFlag";
 import { getDestinationPhoto } from "@/data/destinationsMedia";
 import { buildBookingLinks } from "@/lib/booking";
 import { chipEffectivePrice, type EvaluatedDeal } from "@/lib/filterEngine";
@@ -128,9 +129,12 @@ export function DetailDrawer({
                 {isZh ? `評分 ${dealScore}/99` : `Score ${dealScore}/99`}
               </span>
             </div>
-            <h2 className="mt-1.5 text-xl font-semibold tracking-tight text-white">
-              {isZh ? `${deal.cityZh} · ${deal.countryZh}` : `${deal.cityEn}, ${deal.countryEn}`}
-            </h2>
+            <div className="mt-1.5 flex items-center gap-2">
+              <CountryFlag countryEn={deal.countryEn} size={20} className="ring-white/30" />
+              <h2 className="text-xl font-semibold tracking-tight text-white">
+                {isZh ? `${deal.cityZh} · ${deal.countryZh}` : `${deal.cityEn}, ${deal.countryEn}`}
+              </h2>
+            </div>
           </div>
         </div>
 
