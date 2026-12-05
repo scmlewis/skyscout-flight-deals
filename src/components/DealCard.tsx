@@ -5,7 +5,7 @@ import { buildBookingLinks } from "@/lib/booking";
 import { chipEffectivePrice, type EvaluatedDeal } from "@/lib/filterEngine";
 import { formatChipDate, formatDuration } from "@/lib/i18n";
 import type { CurrencyCode, Locale } from "@/types/flight";
-import { ArrowRight, Briefcase } from "lucide-react";
+import { ArrowRight, Briefcase, Plane } from "lucide-react";
 
 interface DealCardProps {
   item: EvaluatedDeal;
@@ -60,19 +60,28 @@ export function DealCard({
       className="group flex flex-col justify-between rounded-xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-[#111113] p-5 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer"
     >
       <div>
-        {/* Row 1: Destination + Price */}
+        {/* Row 1: Route Tag + Destination + Price */}
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-baseline gap-2">
-              <h3 className="text-[16px] font-semibold tracking-tight text-zinc-950 dark:text-zinc-50 truncate">
-                {isZh ? deal.cityZh : deal.cityEn}
-              </h3>
-              <span className="text-[11px] font-mono text-zinc-400 dark:text-zinc-500">
+            <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-400 dark:text-zinc-500">
+              <span>{deal.origin}</span>
+              <span className="inline-flex items-center gap-0.5 text-zinc-300 dark:text-zinc-700">
+                <span className="w-2.5 h-px bg-current" />
+                <Plane className="h-2.5 w-2.5 text-blue-600 dark:text-blue-400" />
+                <span className="w-2.5 h-px bg-current" />
+              </span>
+              <span className="font-semibold text-zinc-600 dark:text-zinc-300">
                 {deal.destination}
               </span>
             </div>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 truncate">
-              <span>
+            <h3 className="mt-0.5 text-[16px] font-semibold tracking-tight text-zinc-950 dark:text-zinc-50 truncate">
+              {isZh ? deal.cityZh : deal.cityEn}
+            </h3>
+            <div className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">
+              <span className="px-1 py-0.2 rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 font-mono text-[10px] font-semibold text-zinc-700 dark:text-zinc-300 shrink-0">
+                {bestChip.airlineCode}
+              </span>
+              <span className="truncate">
                 {bestChip.stops === 0
                   ? isZh
                     ? "直航"
@@ -80,15 +89,12 @@ export function DealCard({
                   : isZh
                     ? "1 程轉機"
                     : "1 stop"}
+                {" · "}
+                {formatDuration(bestChip.flightMinutes, locale)}
+                {" · "}
+                {isZh ? bestAirline?.nameZh : bestAirline?.nameEn}
               </span>
-              {" · "}
-              {formatDuration(bestChip.flightMinutes, locale)}
-              {" · "}
-              {isZh ? bestAirline?.nameZh : bestAirline?.nameEn}
-              <span className="ml-1 text-[10px] text-zinc-400 dark:text-zinc-500">
-                {bestChip.carrierType}
-              </span>
-            </p>
+            </div>
           </div>
 
           <div className="text-right shrink-0">

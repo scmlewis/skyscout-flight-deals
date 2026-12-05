@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AIRLINES, formatPrice } from "@/data/airlines";
+import { getDestinationPhoto } from "@/data/destinationsMedia";
 import { buildBookingLinks } from "@/lib/booking";
 import { chipEffectivePrice, type EvaluatedDeal } from "@/lib/filterEngine";
 import {
@@ -98,31 +99,39 @@ export function DetailDrawer({
         aria-label={isZh ? `${deal.cityZh} 航線詳情` : `${deal.cityEn} route details`}
         className="relative z-10 w-full max-w-xl h-[100dvh] bg-white dark:bg-[#09090b] border-l border-zinc-200 dark:border-zinc-800 shadow-2xl flex flex-col overflow-hidden"
       >
-        {/* Header */}
-        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="font-mono font-semibold text-blue-600 dark:text-blue-400">
-                {deal.origin} → {deal.destination}
-              </span>
-              <span className="text-zinc-300 dark:text-zinc-700">·</span>
-              <span className="text-zinc-500 dark:text-zinc-400 tabular-nums">
-                {isZh ? `評分 ${dealScore}/99` : `Score ${dealScore}/99`}
-              </span>
-            </div>
-            <h2 className="mt-1 text-lg font-semibold tracking-tight text-zinc-950 dark:text-white">
-              {isZh ? `${deal.cityZh} · ${deal.countryZh}` : `${deal.cityEn}, ${deal.countryEn}`}
-            </h2>
-          </div>
+        {/* Destination Hero Header */}
+        <div className="relative h-36 shrink-0 overflow-hidden bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
+          <img
+            src={getDestinationPhoto(deal.destination, deal.region)}
+            alt={isZh ? deal.cityZh : deal.cityEn}
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/90 via-zinc-950/45 to-zinc-950/30" />
 
           <button
             type="button"
             onClick={onClose}
-            className="h-10 w-10 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-zinc-500 dark:text-zinc-300 cursor-pointer shrink-0"
+            className="absolute top-3.5 right-4 h-9 w-9 rounded-lg bg-zinc-950/70 backdrop-blur-xs border border-white/15 hover:bg-zinc-950/90 flex items-center justify-center text-white cursor-pointer"
             aria-label={isZh ? "關閉" : "Close"}
           >
             <X className="h-4.5 w-4.5" />
           </button>
+
+          <div className="absolute bottom-3.5 left-4 sm:left-5 right-14">
+            <div className="flex items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-950/75 backdrop-blur-xs font-mono font-semibold text-white">
+                {deal.origin}
+                <Plane className="h-2.5 w-2.5 mx-0.5 text-blue-400" />
+                {deal.destination}
+              </span>
+              <span className="text-zinc-300 tabular-nums text-[11px]">
+                {isZh ? `評分 ${dealScore}/99` : `Score ${dealScore}/99`}
+              </span>
+            </div>
+            <h2 className="mt-1.5 text-xl font-semibold tracking-tight text-white">
+              {isZh ? `${deal.cityZh} · ${deal.countryZh}` : `${deal.cityEn}, ${deal.countryEn}`}
+            </h2>
+          </div>
         </div>
 
         {/* Scrollable Content with iOS safe-area bottom clearance */}

@@ -13,6 +13,7 @@ import {
 } from "@/lib/filterEngine";
 import { HeaderBar, type ViewMode } from "@/components/HeaderBar";
 import { FilterBar } from "@/components/FilterBar";
+import { DepartureBoardStrip } from "@/components/DepartureBoardStrip";
 import { TopStealsStrip } from "@/components/TopStealsStrip";
 import { DealCard } from "@/components/DealCard";
 import { DetailDrawer } from "@/components/DetailDrawer";
@@ -312,6 +313,20 @@ export function FlightDealsApp() {
           />
         ) : (
           <>
+            {/* Airport Departure Board Context Strip */}
+            <DepartureBoardStrip
+              origin={filters.origin}
+              routeCount={evaluated.length}
+              lowestPriceHkd={
+                evaluated.length > 0
+                  ? Math.min(...evaluated.map((e) => e.bestPriceHkd))
+                  : null
+              }
+              currency={currency}
+              locale={locale}
+              onJumpToHolidays={() => setViewMode("leave")}
+            />
+
             {/* Editorial Spotlight: Today's Top 3 Steals */}
             {!filters.query && evaluated.length >= 3 && (
               <TopStealsStrip

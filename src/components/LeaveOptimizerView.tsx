@@ -118,11 +118,39 @@ export function LeaveOptimizerView({
                   </p>
                 </div>
               </div>
-              <span className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
-                {isZh
-                  ? `${matchingDeals.length} 條精選航線`
-                  : `${matchingDeals.length} routes matched`}
-              </span>
+
+              {/* Visual Leave vs Holiday Block Bar */}
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1" aria-label="Leave ratio">
+                  {Array.from({ length: holiday.totalDaysOff }).map((_, i) => {
+                    const isLeave = i < holiday.leaveDaysNeeded;
+                    return (
+                      <span
+                        key={i}
+                        title={
+                          isLeave
+                            ? isZh
+                              ? "需請年假"
+                              : "Annual leave day"
+                            : isZh
+                              ? "公眾假期 / 週末"
+                              : "Public holiday / Weekend"
+                        }
+                        className={`h-2.5 w-4 rounded-xs ${
+                          isLeave
+                            ? "bg-orange-600 dark:bg-orange-500"
+                            : "bg-blue-600/80 dark:bg-blue-500/80"
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+                <span className="text-[11px] text-zinc-400 dark:text-zinc-500 tabular-nums hidden sm:inline">
+                  {isZh
+                    ? `${holiday.leaveDaysNeeded} 年假 + ${holiday.totalDaysOff - holiday.leaveDaysNeeded} 公假週末`
+                    : `${holiday.leaveDaysNeeded} leave + ${holiday.totalDaysOff - holiday.leaveDaysNeeded} off`}
+                </span>
+              </div>
             </div>
 
             {matchingDeals.length === 0 ? (
