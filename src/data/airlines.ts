@@ -82,6 +82,7 @@ export const CURRENCIES: Record<
   { symbol: string; rateFromHkd: number; label: string }
 > = {
   HKD: { symbol: "HK$", rateFromHkd: 1, label: "HKD" },
+  CNY: { symbol: "CN¥", rateFromHkd: 0.93, label: "CNY" },
   MOP: { symbol: "MOP$", rateFromHkd: 1.03, label: "MOP" },
   TWD: { symbol: "NT$", rateFromHkd: 4.12, label: "TWD" },
   SGD: { symbol: "S$", rateFromHkd: 0.172, label: "SGD" },

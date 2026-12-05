@@ -5,13 +5,15 @@ import { CountryFlag } from "@/components/CountryFlag";
 import { chipEffectivePrice, type EvaluatedDeal } from "@/lib/filterEngine";
 import { formatDuration, formatShortDate } from "@/lib/i18n";
 import type { CurrencyCode, FareDateChip, Locale } from "@/types/flight";
-import { ArrowRight, Briefcase, Plane } from "lucide-react";
+import { ArrowRight, Briefcase, Plane, Star } from "lucide-react";
 
 interface DealCardProps {
   item: EvaluatedDeal;
   locale: Locale;
   currency: CurrencyCode;
   includeBag20kg: boolean;
+  isWatched?: boolean;
+  onToggleWatch?: (routeId: string) => void;
   onSelect: (item: EvaluatedDeal, initialChip?: FareDateChip) => void;
 }
 
@@ -20,10 +22,12 @@ export function DealCard({
   locale,
   currency,
   includeBag20kg,
+  isWatched = false,
+  onToggleWatch,
   onSelect,
 }: DealCardProps) {
   const isZh = locale === "zh-HK";
-  const { deal, matchingChips, bestChip, bestPriceHkd, discountPct, isSteal } = item;
+  const { deal, matchingChips, bestChip, bestPriceHkd, discountPct, wowDeltaHkd, isSteal } = item;
   const bestAirlineLabel = getAirlineLabel(
     bestChip.airlineCode,
     locale,
@@ -87,6 +91,23 @@ export function DealCard({
               <span className="font-semibold text-zinc-600 dark:text-zinc-300">
                 {deal.destination}
               </span>
+              {onToggleWatch && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleWatch(deal.id);
+                  }}
+                  aria-label={isWatched ? (isZh ? "取消追蹤" : "Unwatch route") : (isZh ? "追蹤航線" : "Watch route")}
+                  className={`ml-1 p-0.5 rounded transition cursor-pointer ${
+                    isWatched
+                      ? "text-amber-500 hover:text-amber-600"
+                      : "text-zinc-300 dark:text-zinc-700 hover:text-amber-500"
+                  }`}
+                >
+                  <Star className={`h-3.5 w-3.5 ${isWatched ? "fill-current" : ""}`} />
+                </button>
+              )}
             </div>
             <div className="mt-1 flex items-center gap-2 min-w-0">
               <CountryFlag countryEn={deal.countryEn} size={18} />
@@ -205,13 +226,20 @@ export function DealCard({
       </div>
 
       {/* Footer */}
-      <div className="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between text-[11px]">
-        <span className="text-zinc-400 dark:text-zinc-500 tabular-nums">
-          {isZh
-            ? `${matchingChips.length} 個精選日期`
-            : `${matchingChips.length} dates`}
-        </span>
-        <span className="inline-flex items-center gap-1 font-medium text-zinc-700 dark:text-zinc-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+      <div className="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between gap-2 text-[11px]">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-zinc-400 dark:text-zinc-500 tabular-nums shrink-0">
+            {isZh
+              ? `${matchingChips.length} 個精選日期`
+              : `${matchingChips.length} dates`}
+          </span>
+          {wowDeltaHkd <= -30 && (
+            <span className="text-emerald-600 dark:text-emerald-400 font-medium tabular-nums truncate">
+              ▼ {formatPrice(Math.abs(wowDeltaHkd), currency)} {isZh ? "vs 上週" : "vs 7d"}
+            </span>
+          )}
+        </div>
+        <span className="inline-flex items-center gap-1 font-medium text-zinc-700 dark:text-zinc-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors shrink-0">
           <span>{isZh ? "價格走勢及日期" : "Trend & dates"}</span>
           <ArrowRight className="h-3 w-3" strokeWidth={1.75} />
         </span>

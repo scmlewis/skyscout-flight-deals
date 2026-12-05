@@ -14,6 +14,7 @@ import {
   PlaneTakeoff,
   RotateCcw,
   SlidersHorizontal,
+  Star,
   TrendingDown,
   X,
 } from "lucide-react";
@@ -28,6 +29,9 @@ interface FilterBarProps {
   regionCounts: Record<RegionKey, number>;
   activeFilterCount: number;
   dataSource?: DataSourceMode;
+  watchedCount?: number;
+  watchlistOnly?: boolean;
+  onWatchlistOnlyToggle?: () => void;
   onSavePreset: (name: string) => void;
 }
 
@@ -50,6 +54,9 @@ export function FilterBar({
   regionCounts,
   activeFilterCount,
   dataSource = "demo",
+  watchedCount = 0,
+  watchlistOnly = false,
+  onWatchlistOnlyToggle,
   onSavePreset,
 }: FilterBarProps) {
   const [holidayOpen, setHolidayOpen] = useState(false);
@@ -205,6 +212,22 @@ export function FilterBar({
             <TrendingDown className="h-3.5 w-3.5" strokeWidth={1.75} />
             <span>{isZh ? "罕見低價" : "Rare Lows"}</span>
           </button>
+
+          {onWatchlistOnlyToggle && (watchedCount > 0 || watchlistOnly) && (
+            <button
+              type="button"
+              onClick={onWatchlistOnlyToggle}
+              className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-full border text-xs font-medium transition shrink-0 cursor-pointer active:scale-[0.98] ${
+                watchlistOnly
+                  ? "border-amber-500 bg-amber-500/12 text-amber-700 dark:text-amber-400"
+                  : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700"
+              }`}
+            >
+              <Star className={`h-3.5 w-3.5 ${watchlistOnly ? "fill-current" : ""}`} strokeWidth={1.75} />
+              <span>{isZh ? "已追蹤" : "Saved"}</span>
+              <span className="text-[10px] opacity-75 tabular-nums">{watchedCount}</span>
+            </button>
+          )}
 
           {/* Public Holidays Popover */}
           <div className="relative shrink-0">

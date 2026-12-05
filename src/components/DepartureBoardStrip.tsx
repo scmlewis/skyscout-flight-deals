@@ -10,6 +10,7 @@ interface DepartureBoardStripProps {
   origin: OriginCode;
   routeCount: number;
   lowestPriceHkd: number | null;
+  updatedDate?: string | null;
   currency: CurrencyCode;
   locale: Locale;
   onJumpToHolidays: () => void;
@@ -19,6 +20,7 @@ export function DepartureBoardStrip({
   origin,
   routeCount,
   lowestPriceHkd,
+  updatedDate,
   currency,
   locale,
   onJumpToHolidays,
@@ -60,6 +62,12 @@ export function DepartureBoardStrip({
                 <strong className="text-zinc-900 dark:text-zinc-100 font-semibold">
                   {formatPrice(lowestPriceHkd, currency)}
                 </strong>
+              </>
+            )}
+            {updatedDate && (
+              <>
+                {" · "}
+                {isZh ? `更新 ${updatedDate}` : `Updated ${updatedDate}`}
               </>
             )}
           </p>

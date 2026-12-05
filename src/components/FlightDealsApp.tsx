@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getDealsForOrigin } from "@/data/deals";
 import {
+  chipEffectivePrice,
   DEFAULT_FILTERS,
   evaluateDeals,
   parseFiltersFromSearchParams,
@@ -24,6 +25,7 @@ import type {
   CurrencyCode,
   FareDateChip,
   Locale,
+  OriginCode,
   RegionKey,
   RouteDeal,
   SavedFilterPreset,
@@ -31,9 +33,10 @@ import type {
 import { Briefcase, Check, Search, X } from "lucide-react";
 
 const SAVED_FILTERS_KEY = "skyscout-saved-filters-v1";
+const WATCHLIST_KEY = "skyscout-watchlist-v1";
 const LOCALE_KEY = "skyscout-locale-v1";
 const CURRENCY_KEY = "skyscout-currency-v1";
-const VALID_CURRENCIES: CurrencyCode[] = ["HKD", "MOP", "TWD", "SGD", "USD", "JPY"];
+const VALID_CURRENCIES: CurrencyCode[] = ["HKD", "CNY", "MOP", "TWD", "SGD", "USD", "JPY"];
 const VALID_VIEWS: ViewMode[] = ["grid", "map", "leave"];
 
 export function FlightDealsApp() {
@@ -56,6 +59,8 @@ export function FlightDealsApp() {
   const [selectedInitialChip, setSelectedInitialChip] = useState<FareDateChip | null>(null);
 
   const [savedPresets, setSavedPresets] = useState<SavedFilterPreset[]>([]);
+  const [watchedIds, setWatchedIds] = useState<string[]>([]);
+  const [watchlistOnly, setWatchlistOnly] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     const v = searchParams.get("view") as ViewMode | null;
@@ -64,6 +69,11 @@ export function FlightDealsApp() {
   const [liveDealsOverride, setLiveDealsOverride] = useState<{
     origin: string;
     source: DataSourceMode;
+    fetchedAt?: string;
+    deals: RouteDeal[];
+  } | null>(null);
+  const [altHubDeals, setAltHubDeals] = useState<{
+    origin: OriginCode;
     deals: RouteDeal[];
   } | null>(null);
 
@@ -91,6 +101,9 @@ export function FlightDealsApp() {
 
       const rawPresets = localStorage.getItem(SAVED_FILTERS_KEY);
       if (rawPresets) setSavedPresets(JSON.parse(rawPresets));
+
+      const rawWatch = localStorage.getItem(WATCHLIST_KEY);
+      if (rawWatch) setWatchedIds(JSON.parse(rawWatch));
     } catch {
       // ignore storage errors
     }
@@ -107,19 +120,27 @@ export function FlightDealsApp() {
     router.replace(`/${qs}`, { scroll: false });
   }, [filters, viewMode, currency, locale, router]);
 
-  // Background check against /api/deals (upgrades to live API automatically when keys are configured)
+  // Background check against /api/deals (serves fresh static snapshot or live API)
   useEffect(() => {
     let active = true;
+    const altOrigin: OriginCode = filters.origin === "HKG" ? "SZX" : "HKG";
+
     fetch(`/api/deals?origin=${filters.origin}`)
       .then((r) => (r.ok ? r.json() : null))
       .then(
         (
-          data: { origin: string; source: DataSourceMode; deals: RouteDeal[] } | null
+          data: {
+            origin: string;
+            source: DataSourceMode;
+            fetchedAt?: string;
+            deals: RouteDeal[];
+          } | null
         ) => {
           if (!active || !data || !data.deals) return;
           setLiveDealsOverride({
             origin: data.origin,
             source: data.source,
+            fetchedAt: data.fetchedAt,
             deals: data.deals,
           });
         }
@@ -127,6 +148,17 @@ export function FlightDealsApp() {
       .catch(() => {
         // stay on local snapshot
       });
+
+    fetch(`/api/deals?origin=${altOrigin}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { origin: OriginCode; deals: RouteDeal[] } | null) => {
+        if (!active || !data || !data.deals) return;
+        setAltHubDeals({ origin: altOrigin, deals: data.deals });
+      })
+      .catch(() => {
+        // ignore alt hub fetch errors
+      });
+
     return () => {
       active = false;
     };
@@ -142,7 +174,31 @@ export function FlightDealsApp() {
   };
 
   const resetFilters = () => {
+    setWatchlistOnly(false);
     setFilters({ ...DEFAULT_FILTERS, origin: filters.origin });
+  };
+
+  const toggleWatch = (routeId: string) => {
+    setWatchedIds((prev) => {
+      const exists = prev.includes(routeId);
+      const next = exists ? prev.filter((id) => id !== routeId) : [routeId, ...prev];
+      try {
+        localStorage.setItem(WATCHLIST_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      if (next.length === 0) setWatchlistOnly(false);
+      showToast(
+        exists
+          ? isZh
+            ? "已取消追蹤此航線"
+            : "Removed from watchlist"
+          : isZh
+            ? "已加入追蹤清單 ★"
+            : "Added to watchlist ★"
+      );
+      return next;
+    });
   };
 
   const handleLocaleToggle = () => {
@@ -194,6 +250,19 @@ export function FlightDealsApp() {
       ? liveDealsOverride.source
       : "demo";
 
+  const updatedDate: string | null =
+    liveDealsOverride &&
+    liveDealsOverride.origin === filters.origin &&
+    liveDealsOverride.fetchedAt
+      ? liveDealsOverride.fetchedAt.slice(0, 10)
+      : null;
+
+  const watchedSet = useMemo(() => new Set(watchedIds), [watchedIds]);
+  const originWatchedCount = useMemo(
+    () => originDeals.filter((d) => watchedSet.has(d.id)).length,
+    [originDeals, watchedSet]
+  );
+
   const regionCounts = useMemo(() => {
     const counts: Record<RegionKey, number> = {
       japan: 0,
@@ -207,10 +276,26 @@ export function FlightDealsApp() {
     return counts;
   }, [originDeals]);
 
-  const evaluated = useMemo(
-    () => evaluateDeals(originDeals, filters),
-    [originDeals, filters]
-  );
+  const evaluated = useMemo(() => {
+    const all = evaluateDeals(originDeals, filters);
+    return watchlistOnly ? all.filter((e) => watchedSet.has(e.deal.id)) : all;
+  }, [originDeals, filters, watchlistOnly, watchedSet]);
+
+  const altHubComparison = useMemo(() => {
+    if (!selectedDeal || !altHubDeals) return null;
+    const match = altHubDeals.deals.find(
+      (d) => d.destination === selectedDeal.deal.destination && d.chips.length > 0
+    );
+    if (!match) return null;
+    const lowestPriceHkd = Math.min(
+      ...match.chips.map((c) => chipEffectivePrice(c, filters.includeBag20kg))
+    );
+    return {
+      origin: altHubDeals.origin,
+      lowestPriceHkd,
+      dateCount: match.chips.length,
+    };
+  }, [selectedDeal, altHubDeals, filters.includeBag20kg]);
 
   // In Holidays view, ignore single-holiday/date-window locks so all holiday windows stay populated
   const leaveEvaluated = useMemo(() => {
@@ -303,8 +388,11 @@ export function FlightDealsApp() {
         currency={currency}
         onCurrencyChange={handleCurrencyChange}
         regionCounts={regionCounts}
-        activeFilterCount={activeFilterCount}
+        activeFilterCount={activeFilterCount + (watchlistOnly ? 1 : 0)}
         dataSource={dataSource}
+        watchedCount={originWatchedCount}
+        watchlistOnly={watchlistOnly}
+        onWatchlistOnlyToggle={() => setWatchlistOnly((v) => !v)}
         onSavePreset={handleSavePreset}
       />
 
@@ -399,6 +487,7 @@ export function FlightDealsApp() {
                   ? Math.min(...evaluated.map((e) => e.bestPriceHkd))
                   : null
               }
+              updatedDate={updatedDate}
               currency={currency}
               locale={locale}
               onJumpToHolidays={() => setViewMode("leave")}
@@ -489,6 +578,8 @@ export function FlightDealsApp() {
                       locale={locale}
                       currency={currency}
                       includeBag20kg={filters.includeBag20kg}
+                      isWatched={watchedSet.has(item.deal.id)}
+                      onToggleWatch={toggleWatch}
                       onSelect={handleSelectDeal}
                     />
                   ))}
@@ -520,6 +611,20 @@ export function FlightDealsApp() {
         currency={currency}
         includeBag20kg={filters.includeBag20kg}
         dataSource={dataSource}
+        isWatched={selectedDeal ? watchedSet.has(selectedDeal.deal.id) : false}
+        onToggleWatch={toggleWatch}
+        altHubComparison={altHubComparison}
+        onSwitchOrigin={(nextOrigin) => {
+          const dest = selectedDeal?.deal.destination;
+          updateFilters({ origin: nextOrigin, query: dest ?? "" });
+          setSelectedDeal(null);
+          setSelectedInitialChip(null);
+          showToast(
+            isZh
+              ? `已切換至 ${nextOrigin} 出發`
+              : `Switched departure to ${nextOrigin}`
+          );
+        }}
       />
 
       {/* Toast Notification */}

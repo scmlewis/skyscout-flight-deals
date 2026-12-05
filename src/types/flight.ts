@@ -8,7 +8,7 @@ export type RegionKey =
   | "americas_oceania"
   | "south_asia_me";
 
-export type CurrencyCode = "HKD" | "MOP" | "TWD" | "SGD" | "USD" | "JPY";
+export type CurrencyCode = "HKD" | "CNY" | "MOP" | "TWD" | "SGD" | "USD" | "JPY";
 
 export type Locale = "zh-HK" | "en";
 

@@ -14,8 +14,14 @@ import {
 } from "@/lib/i18n";
 import { PriceSparkline } from "@/components/PriceSparkline";
 import type { DataSourceMode } from "@/lib/providers/flightProvider";
-import type { CurrencyCode, FareDateChip, Locale } from "@/types/flight";
-import { Briefcase, Clock, ExternalLink, Plane, X } from "lucide-react";
+import type { CurrencyCode, FareDateChip, Locale, OriginCode } from "@/types/flight";
+import { ArrowRightLeft, Briefcase, Clock, ExternalLink, Plane, Star, X } from "lucide-react";
+
+interface AltHubComparison {
+  origin: OriginCode;
+  lowestPriceHkd: number;
+  dateCount: number;
+}
 
 interface DetailDrawerProps {
   item: EvaluatedDeal | null;
@@ -25,6 +31,10 @@ interface DetailDrawerProps {
   currency: CurrencyCode;
   includeBag20kg: boolean;
   dataSource?: DataSourceMode;
+  isWatched?: boolean;
+  onToggleWatch?: (routeId: string) => void;
+  altHubComparison?: AltHubComparison | null;
+  onSwitchOrigin?: (origin: OriginCode) => void;
 }
 
 export function DetailDrawer({
@@ -35,6 +45,10 @@ export function DetailDrawer({
   currency,
   includeBag20kg,
   dataSource = "demo",
+  isWatched = false,
+  onToggleWatch,
+  altHubComparison,
+  onSwitchOrigin,
 }: DetailDrawerProps) {
   const [selectedChip, setSelectedChip] = useState<FareDateChip | null>(null);
 
@@ -123,14 +137,30 @@ export function DetailDrawer({
           />
           <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/90 via-zinc-950/45 to-zinc-950/30" />
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="absolute top-3.5 right-4 h-9 w-9 rounded-lg bg-zinc-950/70 backdrop-blur-xs border border-white/15 hover:bg-zinc-950/90 flex items-center justify-center text-white cursor-pointer"
-            aria-label={isZh ? "關閉" : "Close"}
-          >
-            <X className="h-4.5 w-4.5" />
-          </button>
+          <div className="absolute top-3.5 right-4 flex items-center gap-2">
+            {onToggleWatch && (
+              <button
+                type="button"
+                onClick={() => onToggleWatch(deal.id)}
+                className={`h-9 w-9 rounded-lg backdrop-blur-xs border flex items-center justify-center cursor-pointer transition ${
+                  isWatched
+                    ? "bg-amber-500/90 border-amber-300/60 text-white"
+                    : "bg-zinc-950/70 border-white/15 hover:bg-zinc-950/90 text-white"
+                }`}
+                aria-label={isWatched ? (isZh ? "取消追蹤" : "Unwatch route") : (isZh ? "追蹤航線" : "Watch route")}
+              >
+                <Star className={`h-4 w-4 ${isWatched ? "fill-current" : ""}`} />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-9 w-9 rounded-lg bg-zinc-950/70 backdrop-blur-xs border border-white/15 hover:bg-zinc-950/90 flex items-center justify-center text-white cursor-pointer"
+              aria-label={isZh ? "關閉" : "Close"}
+            >
+              <X className="h-4.5 w-4.5" />
+            </button>
+          </div>
 
           <div className="absolute bottom-3.5 left-4 sm:left-5 right-14">
             <div className="flex items-center gap-2 text-xs">
@@ -176,6 +206,57 @@ export function DetailDrawer({
             currency={currency}
             locale={locale}
           />
+
+          {/* Cross-Border HKG vs SZX Comparison */}
+          {altHubComparison && onSwitchOrigin && (() => {
+            const currentLowest = item.bestPriceHkd;
+            const delta = currentLowest - altHubComparison.lowestPriceHkd;
+            const altLabel =
+              altHubComparison.origin === "SZX"
+                ? isZh
+                  ? "深圳出發 (SZX)"
+                  : "Shenzhen (SZX)"
+                : isZh
+                  ? "香港出發 (HKG)"
+                  : "Hong Kong (HKG)";
+            return (
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 px-3.5 py-3 flex items-center justify-between gap-3 flex-wrap">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                    <ArrowRightLeft className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <span>{isZh ? `對比${altLabel}` : `Compare ${altLabel}`}</span>
+                    {delta > 30 ? (
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-600/12 text-emerald-700 dark:text-emerald-400 text-[10px] font-semibold tabular-nums">
+                        {isZh
+                          ? `平 ${formatPrice(delta, currency)}`
+                          : `Save ${formatPrice(delta, currency)}`}
+                      </span>
+                    ) : delta < -30 ? (
+                      <span className="px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 text-[10px] font-medium tabular-nums">
+                        {isZh
+                          ? `貴 ${formatPrice(Math.abs(delta), currency)}`
+                          : `+${formatPrice(Math.abs(delta), currency)}`}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                    {isZh
+                      ? `最低 ${formatPrice(altHubComparison.lowestPriceHkd, currency)} · ${altHubComparison.dateCount} 個出發日期`
+                      : `From ${formatPrice(altHubComparison.lowestPriceHkd, currency)} · ${altHubComparison.dateCount} dates`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onSwitchOrigin(altHubComparison.origin)}
+                  className="px-3 py-1.5 rounded-lg border border-blue-600/40 bg-blue-600/10 hover:bg-blue-600/15 text-blue-700 dark:text-blue-300 text-xs font-medium transition cursor-pointer shrink-0"
+                >
+                  {isZh
+                    ? `切換至 ${altHubComparison.origin} →`
+                    : `Switch to ${altHubComparison.origin} →`}
+                </button>
+              </div>
+            );
+          })()}
 
           {/* True Cost Comparison */}
           <div className="space-y-2">
