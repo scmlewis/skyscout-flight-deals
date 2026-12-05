@@ -199,6 +199,11 @@ const DESTINATION_SEEDS: DestinationSeed[] = [
     region: "europe", coords: [2.08, 41.30], baseHkd: 4390, medianHkd: 6120, flightMinutes: 840,
     hasDirectFromHkg: true, lccCodes: [], fscCodes: ["CX", "QR", "EK"], defaultDurations: [9, 11, 14],
   },
+  {
+    code: "IST", cityZh: "伊斯坦堡", cityEn: "Istanbul", countryZh: "土耳其", countryEn: "Turkey",
+    region: "europe", coords: [28.75, 41.27], baseHkd: 4180, medianHkd: 5820, flightMinutes: 710,
+    hasDirectFromHkg: true, lccCodes: [], fscCodes: ["TK", "QR", "EK"], defaultDurations: [8, 10, 12],
+  },
 
   // AMERICAS & OCEANIA
   {
@@ -233,8 +238,18 @@ const DESTINATION_SEEDS: DestinationSeed[] = [
     region: "americas_oceania", coords: [-122.38, 37.62], baseHkd: 5380, medianHkd: 7420, flightMinutes: 745,
     hasDirectFromHkg: true, lccCodes: [], fscCodes: ["UA", "CX", "BR"], defaultDurations: [8, 10, 12],
   },
+  {
+    code: "LAX", cityZh: "洛杉磯", cityEn: "Los Angeles", countryZh: "美國", countryEn: "United States",
+    region: "americas_oceania", coords: [-118.41, 33.94], baseHkd: 5290, medianHkd: 7380, flightMinutes: 775,
+    hasDirectFromHkg: true, lccCodes: [], fscCodes: ["CX", "UA", "BR"], defaultDurations: [8, 10, 14],
+  },
+  {
+    code: "JFK", cityZh: "紐約", cityEn: "New York", countryZh: "美國", countryEn: "United States",
+    region: "americas_oceania", coords: [-73.78, 40.64], baseHkd: 6680, medianHkd: 9280, flightMinutes: 940,
+    hasDirectFromHkg: true, lccCodes: [], fscCodes: ["CX", "UA", "BR"], defaultDurations: [10, 12, 14],
+  },
 
-  // SOUTH ASIA & MIDDLE EAST
+  // MIDDLE EAST, AFRICA & SOUTH ASIA
   {
     code: "DXB", cityZh: "杜拜", cityEn: "Dubai", countryZh: "阿聯酋", countryEn: "UAE",
     region: "south_asia_me", coords: [55.36, 25.25], baseHkd: 3420, medianHkd: 4780, flightMinutes: 515,
@@ -249,6 +264,26 @@ const DESTINATION_SEEDS: DestinationSeed[] = [
     code: "MLE", cityZh: "馬爾代夫", cityEn: "Maldives", countryZh: "馬爾代夫", countryEn: "Maldives",
     region: "south_asia_me", coords: [73.53, 4.19], baseHkd: 3190, medianHkd: 4460, flightMinutes: 405,
     hasDirectFromHkg: false, lccCodes: ["AK"], fscCodes: ["SQ", "HX", "CX"], defaultDurations: [5, 6, 7],
+  },
+  {
+    code: "CAI", cityZh: "開羅", cityEn: "Cairo", countryZh: "埃及", countryEn: "Egypt",
+    region: "south_asia_me", coords: [31.41, 30.12], baseHkd: 4680, medianHkd: 6450, flightMinutes: 740,
+    hasDirectFromHkg: false, lccCodes: [], fscCodes: ["QR", "EK", "TK"], defaultDurations: [7, 9, 11],
+  },
+  {
+    code: "JNB", cityZh: "約翰內斯堡", cityEn: "Johannesburg", countryZh: "南非", countryEn: "South Africa",
+    region: "south_asia_me", coords: [28.24, -26.14], baseHkd: 5490, medianHkd: 7620, flightMinutes: 790,
+    hasDirectFromHkg: true, lccCodes: [], fscCodes: ["CX", "QR", "EK"], defaultDurations: [9, 11, 14],
+  },
+  {
+    code: "CPT", cityZh: "開普敦", cityEn: "Cape Town", countryZh: "南非", countryEn: "South Africa",
+    region: "south_asia_me", coords: [18.60, -33.97], baseHkd: 5890, medianHkd: 8150, flightMinutes: 890,
+    hasDirectFromHkg: false, lccCodes: [], fscCodes: ["QR", "EK", "SQ"], defaultDurations: [9, 12, 14],
+  },
+  {
+    code: "CMN", cityZh: "卡薩布蘭卡", cityEn: "Casablanca", countryZh: "摩洛哥", countryEn: "Morocco",
+    region: "south_asia_me", coords: [-7.59, 33.37], baseHkd: 5380, medianHkd: 7480, flightMinutes: 940,
+    hasDirectFromHkg: false, lccCodes: [], fscCodes: ["QR", "EK", "TK"], defaultDurations: [9, 11, 14],
   },
 ];
 
@@ -290,7 +325,7 @@ const ORIGIN_CONFIG: Record<
   },
   SZX: {
     priceFactor: 0.89,
-    destinations: ["NRT", "KIX", "BKK", "SIN", "KUL", "ICN", "TPE", "LHR", "FCO", "CDG", "SYD", "MEL", "DXB", "DAD"],
+    destinations: [],
     preferredLcc: ["AK", "VJ"],
     preferredFsc: ["ZH", "CZ"],
   },

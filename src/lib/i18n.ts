@@ -6,7 +6,7 @@ export const REGION_LABELS: Record<RegionKey, { zh: string; en: string }> = {
   northeast_asia: { zh: "台韓東北亞", en: "Taiwan & Korea" },
   europe: { zh: "歐洲", en: "Europe" },
   americas_oceania: { zh: "美加澳紐", en: "Americas & Oceania" },
-  south_asia_me: { zh: "中東南亞", en: "Middle East & S. Asia" },
+  south_asia_me: { zh: "中東非及南亞", en: "ME, Africa & S. Asia" },
 };
 
 export const SORT_LABELS: Record<SortOption, { zh: string; en: string }> = {

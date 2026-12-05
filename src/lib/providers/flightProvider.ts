@@ -1,7 +1,13 @@
 import { AIRLINES } from "@/data/airlines";
 import { getDealsForOrigin } from "@/data/deals";
 import { matchHolidayTag } from "@/lib/holidays";
-import type { FareDateChip, OriginCode, PriceTier, RouteDeal } from "@/types/flight";
+import type {
+  FareDateChip,
+  OriginCode,
+  PriceTier,
+  RegionKey,
+  RouteDeal,
+} from "@/types/flight";
 
 export type DataSourceMode = "hybrid" | "serpapi" | "travelpayouts" | "demo";
 
@@ -46,6 +52,22 @@ function classifyTier(priceHkd: number, medianHkd: number): PriceTier {
   if (discount >= 0.22) return "great";
   if (discount >= 0.12) return "good";
   return "standard";
+}
+
+function inferRegion(country: string, lat: number, lng: number): RegionKey {
+  const c = country.trim().toLowerCase();
+  if (c === "japan" || c === "日本") return "japan";
+  if (
+    ["taiwan", "台灣", "臺灣", "south korea", "korea", "韓國", "南韓", "china", "中國", "hong kong", "macau"].includes(
+      c
+    )
+  ) {
+    return "northeast_asia";
+  }
+  if (lat >= 34 && lng >= -15 && lng <= 45) return "europe";
+  if (lng < -30 || (lat < -10 && lng > 110)) return "americas_oceania";
+  if (lng >= -20 && lng <= 85 && lat < 35) return "south_asia_me";
+  return "southeast_asia";
 }
 
 const SERPAPI_DURATIONS = ["1", "2", "3"] as const; // 1=weekend(3-4d), 2=1 week(5-8d), 3=2 weeks(9d+)
@@ -162,7 +184,7 @@ async function fetchFromSerpApi(
         cityEn: ref?.cityEn ?? row.name ?? destCode,
         countryZh: ref?.countryZh ?? row.country ?? "",
         countryEn: ref?.countryEn ?? row.country ?? "",
-        region: ref?.region ?? "southeast_asia",
+        region: ref?.region ?? inferRegion(row.country ?? "", lat, lng),
         coords: [lng, lat],
         cabin: "economy",
         median90dHkd,
@@ -203,19 +225,48 @@ interface TravelpayoutsItem {
   duration_to?: number;
 }
 
+async function fetchTravelpayoutsQuery(
+  origin: OriginCode,
+  token: string,
+  destination?: string,
+  limit = 1000
+): Promise<TravelpayoutsItem[]> {
+  try {
+    const destParam = destination ? `&destination=${destination}` : "";
+    const url = `https://api.travelpayouts.com/aviasales/v3/prices_for_dates?origin=${origin}${destParam}&currency=hkd&sorting=price&direct=false&limit=${limit}&one_way=false&token=${encodeURIComponent(
+      token
+    )}`;
+    const res = await fetch(url, { next: { revalidate: 10800 } });
+    if (!res.ok) return [];
+    const json = (await res.json()) as { data?: TravelpayoutsItem[] };
+    return json.data ?? [];
+  } catch {
+    return [];
+  }
+}
+
 async function fetchFromTravelpayouts(
   origin: OriginCode,
   token: string
 ): Promise<RouteDeal[] | null> {
   try {
-    const url = `https://api.travelpayouts.com/aviasales/v3/prices_for_dates?origin=${origin}&currency=hkd&sorting=price&direct=false&limit=150&one_way=false&token=${encodeURIComponent(
-      token
-    )}`;
-    const res = await fetch(url, { next: { revalidate: 10800 } });
-    if (!res.ok) return null;
+    const baseDeals = getDealsForOrigin(origin);
+    const longHaulCodes = baseDeals
+      .filter(
+        (d) =>
+          d.region === "europe" ||
+          d.region === "americas_oceania" ||
+          d.region === "south_asia_me"
+      )
+      .map((d) => d.destination);
 
-    const json = (await res.json()) as { data?: TravelpayoutsItem[] };
-    const rows = json.data ?? [];
+    // 1. Broad regional query (up to 1000 fares) + 2. Targeted long-haul queries for Europe, Americas, Oceania, ME & Africa
+    const [broadRows, ...longHaulBatches] = await Promise.all([
+      fetchTravelpayoutsQuery(origin, token, undefined, 1000),
+      ...longHaulCodes.map((dest) => fetchTravelpayoutsQuery(origin, token, dest, 12)),
+    ]);
+
+    const rows = [...broadRows, ...longHaulBatches.flat()];
     if (rows.length === 0) return null;
 
     const byDest = new Map<string, TravelpayoutsItem[]>();
@@ -229,39 +280,46 @@ async function fetchFromTravelpayouts(
       byDest.set(code, list);
     }
 
-    const baseDeals = getDealsForOrigin(origin);
     const liveDeals: RouteDeal[] = [];
 
     for (const deal of baseDeals) {
       const liveRows = byDest.get(deal.destination);
       if (!liveRows || liveRows.length === 0) continue;
 
-      const chips: FareDateChip[] = liveRows
-        .map((r) => {
-          const departDate = r.departure_at.slice(0, 10);
-          const returnDate = r.return_at.slice(0, 10);
-          const airlineCode = (r.airline ?? "").toUpperCase();
-          const airline = AIRLINES[airlineCode];
-          const carrierType = airline?.type ?? "FSC";
-          const bagFee20kgHkd = airline?.bagFee20kgHkd ?? 0;
-          const stops: 0 | 1 = (r.transfers ?? 0) === 0 ? 0 : 1;
+      const chipByKey = new Map<string, FareDateChip>();
+      for (const r of liveRows) {
+        const departDate = r.departure_at.slice(0, 10);
+        const returnDate = r.return_at.slice(0, 10);
+        const airlineCode = (r.airline ?? "").toUpperCase();
+        const airline = AIRLINES[airlineCode];
+        const carrierType = airline?.type ?? "FSC";
+        const bagFee20kgHkd = airline?.bagFee20kgHkd ?? 0;
+        const stops: 0 | 1 = (r.transfers ?? 0) === 0 ? 0 : 1;
 
-          return {
-            departDate,
-            returnDate,
-            days: daysBetween(departDate, returnDate),
-            basePriceHkd: Math.round(r.price),
-            bagFee20kgHkd,
-            airlineCode: airline?.code ?? (airlineCode || "CX"),
-            carrierType,
-            stops,
-            flightMinutes: r.duration_to ?? deal.bestFlightMinutes,
-            isRedEye: false,
-            tier: classifyTier(r.price, deal.median90dHkd),
-            holidayTag: matchHolidayTag(departDate, returnDate),
-          };
-        })
-        .sort((a, b) => a.departDate.localeCompare(b.departDate));
+        const chip: FareDateChip = {
+          departDate,
+          returnDate,
+          days: daysBetween(departDate, returnDate),
+          basePriceHkd: Math.round(r.price),
+          bagFee20kgHkd,
+          airlineCode: airline?.code ?? (airlineCode || "CX"),
+          carrierType,
+          stops,
+          flightMinutes: r.duration_to ?? deal.bestFlightMinutes,
+          isRedEye: false,
+          tier: classifyTier(r.price, deal.median90dHkd),
+          holidayTag: matchHolidayTag(departDate, returnDate),
+        };
+        const key = `${departDate}-${returnDate}`;
+        const prev = chipByKey.get(key);
+        if (!prev || chip.basePriceHkd < prev.basePriceHkd) {
+          chipByKey.set(key, chip);
+        }
+      }
+
+      const chips: FareDateChip[] = Array.from(chipByKey.values()).sort((a, b) =>
+        a.departDate.localeCompare(b.departDate)
+      );
 
       if (chips.length === 0) continue;
 
