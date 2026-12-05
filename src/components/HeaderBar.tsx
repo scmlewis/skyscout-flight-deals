@@ -5,6 +5,7 @@ import type { CurrencyCode, Locale, OriginCode } from "@/types/flight";
 import {
   CalendarDays,
   Globe,
+  HelpCircle,
   LayoutGrid,
   Map as MapIcon,
   Moon,
@@ -31,6 +32,7 @@ interface HeaderBarProps {
   theme: "dark" | "light";
   onThemeToggle: () => void;
   onShare: () => void;
+  onOpenAbout: () => void;
 }
 
 export function HeaderBar({
@@ -47,6 +49,7 @@ export function HeaderBar({
   theme,
   onThemeToggle,
   onShare,
+  onOpenAbout,
 }: HeaderBarProps) {
   const isZh = locale === "zh-HK";
 
@@ -173,6 +176,16 @@ export function HeaderBar({
             ) : (
               <Moon className="h-3.5 w-3.5" strokeWidth={1.75} />
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenAbout}
+            className="hidden sm:inline-flex h-9 w-9 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 items-center justify-center transition cursor-pointer active:scale-[0.98]"
+            aria-label={isZh ? "關於及使用攻略" : "About & Guide"}
+            title={isZh ? "關於及使用攻略" : "About & Guide"}
+          >
+            <HelpCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
           </button>
 
           <button

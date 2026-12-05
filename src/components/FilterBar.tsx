@@ -62,9 +62,33 @@ export function FilterBar({
   const [holidayOpen, setHolidayOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [presetName, setPresetName] = useState("");
+  const [barVisible, setBarVisible] = useState(true);
   const barRef = useRef<HTMLDivElement>(null);
+  const lastScrollY = useRef(0);
 
   const isZh = locale === "zh-HK";
+
+  // Reveal FilterBar on upward scroll, hide smoothly on downward scroll
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (y < 100 || holidayOpen || moreOpen) {
+        setBarVisible(true);
+        lastScrollY.current = y;
+        return;
+      }
+      const delta = y - lastScrollY.current;
+      if (delta > 12 && y > 140) {
+        setBarVisible(false);
+        lastScrollY.current = y;
+      } else if (delta < -8) {
+        setBarVisible(true);
+        lastScrollY.current = y;
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [holidayOpen, moreOpen]);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -133,7 +157,11 @@ export function FilterBar({
   return (
     <div
       ref={barRef}
-      className="md:sticky md:top-16 z-30 border-b border-zinc-200 dark:border-zinc-800/90 bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-md"
+      className={`sticky top-14 sm:top-16 z-30 border-b border-zinc-200 dark:border-zinc-800/90 bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-md transition-all duration-200 ease-out will-change-transform ${
+        barVisible || holidayOpen || moreOpen
+          ? "translate-y-0 opacity-100 pointer-events-auto"
+          : "-translate-y-full opacity-0 pointer-events-none"
+      }`}
     >
       <div className="mx-auto max-w-[1400px] px-4 sm:px-6 py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-3">
         {/* Left: Region Pills (single scrollable row on mobile) */}

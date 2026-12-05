@@ -18,6 +18,7 @@ import { DepartureBoardStrip } from "@/components/DepartureBoardStrip";
 import { TopStealsStrip } from "@/components/TopStealsStrip";
 import { DealCard } from "@/components/DealCard";
 import { DetailDrawer } from "@/components/DetailDrawer";
+import { AboutModal } from "@/components/AboutModal";
 import { PriceMapView } from "@/components/PriceMapView";
 import { LeaveOptimizerView } from "@/components/LeaveOptimizerView";
 import type { DataSourceMode } from "@/lib/providers/flightProvider";
@@ -30,7 +31,7 @@ import type {
   RouteDeal,
   SavedFilterPreset,
 } from "@/types/flight";
-import { Briefcase, Check, Search, X } from "lucide-react";
+import { ArrowUp, Briefcase, Check, HelpCircle, Search, X } from "lucide-react";
 
 const SAVED_FILTERS_KEY = "skyscout-saved-filters-v1";
 const WATCHLIST_KEY = "skyscout-watchlist-v1";
@@ -61,6 +62,8 @@ export function FlightDealsApp() {
   const [savedPresets, setSavedPresets] = useState<SavedFilterPreset[]>([]);
   const [watchedIds, setWatchedIds] = useState<string[]>([]);
   const [watchlistOnly, setWatchlistOnly] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [showBackToTop, setShowBackToTop] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     const v = searchParams.get("view") as ViewMode | null;
@@ -119,6 +122,13 @@ export function FlightDealsApp() {
     });
     router.replace(`/${qs}`, { scroll: false });
   }, [filters, viewMode, currency, locale, router]);
+
+  // Show Back-to-Top button after scrolling down
+  useEffect(() => {
+    const onScroll = () => setShowBackToTop(window.scrollY > 550);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   // Background check against /api/deals (serves fresh static snapshot or live API)
   useEffect(() => {
@@ -377,6 +387,7 @@ export function FlightDealsApp() {
         theme={theme}
         onThemeToggle={toggleTheme}
         onShare={handleShare}
+        onOpenAbout={() => setAboutOpen(true)}
       />
 
       {/* Row 2: Full-Width Horizontal Filter Bar (sticky on md+, scrolls away cleanly on mobile) */}
@@ -590,14 +601,52 @@ export function FlightDealsApp() {
         )}
       </main>
 
-      {/* Minimal Footer */}
-      <footer className="mt-12 border-t border-zinc-200 dark:border-zinc-800/90 py-6 text-center text-xs text-zinc-500 dark:text-zinc-400 px-4">
-        <p>
-          {isZh
-            ? "SkyScout 航線票價追蹤 · 所示票價為來回連稅參考價，實際價格以預訂平台為準。"
-            : "SkyScout Fare Tracker · Reference roundtrip fares; verify final pricing on the booking provider."}
-        </p>
+      {/* Compact Footer + About Explainer */}
+      <footer className="mt-12 border-t border-zinc-200 dark:border-zinc-800/90 py-8 px-4">
+        <div className="mx-auto max-w-[1400px] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400">
+          <div className="text-center sm:text-left space-y-1">
+            <p className="font-medium text-zinc-700 dark:text-zinc-300">
+              {isZh
+                ? "SkyScout · 港深雙機場航線票價追蹤（HKG × SZX）"
+                : "SkyScout · HKG × SZX Multi-Hub Flight Fare Tracker"}
+            </p>
+            <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
+              {isZh
+                ? "所示票價為來回連稅參考價，每日 10:00 HKT 自動更新，實際價格以預訂平台為準。"
+                : "Reference roundtrip fares auto-updated daily at 10:00 HKT; verify final pricing on the booking provider."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAboutOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-200 cursor-pointer transition shrink-0"
+          >
+            <HelpCircle className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+            <span>{isZh ? "使用攻略及原理" : "How SkyScout Works"}</span>
+          </button>
+        </div>
       </footer>
+
+      {/* Floating Back-to-Top Button */}
+      {showBackToTop && !selectedDeal && !aboutOpen && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label={isZh ? "返回頂部" : "Back to top"}
+          title={isZh ? "返回頂部" : "Back to top"}
+          className="fixed bottom-5 right-4 sm:right-6 z-40 h-10 w-10 rounded-full border border-zinc-200 dark:border-zinc-700 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md text-zinc-700 dark:text-zinc-200 hover:border-blue-600/50 hover:text-blue-600 dark:hover:text-blue-400 shadow-lg flex items-center justify-center transition cursor-pointer active:scale-95"
+        >
+          <ArrowUp className="h-4 w-4" strokeWidth={2} />
+        </button>
+      )}
+
+      {/* About / How It Works Modal */}
+      <AboutModal
+        open={aboutOpen}
+        onClose={() => setAboutOpen(false)}
+        locale={locale}
+        updatedDate={updatedDate}
+      />
 
       {/* Slide-Over Destination Detail Drawer */}
       <DetailDrawer
