@@ -1,0 +1,419 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { getDealsForOrigin } from "@/data/deals";
+import {
+  DEFAULT_FILTERS,
+  evaluateDeals,
+  parseFiltersFromSearchParams,
+  serializeFiltersToQuery,
+  type EvaluatedDeal,
+  type FilterState,
+} from "@/lib/filterEngine";
+import { HeaderBar, type ViewMode } from "@/components/HeaderBar";
+import { FilterBar } from "@/components/FilterBar";
+import { TopStealsStrip } from "@/components/TopStealsStrip";
+import { DealCard } from "@/components/DealCard";
+import { DetailDrawer } from "@/components/DetailDrawer";
+import { PriceMapView } from "@/components/PriceMapView";
+import { LeaveOptimizerView } from "@/components/LeaveOptimizerView";
+import type { DataSourceMode } from "@/lib/providers/flightProvider";
+import type {
+  CurrencyCode,
+  Locale,
+  RegionKey,
+  RouteDeal,
+  SavedFilterPreset,
+} from "@/types/flight";
+import { Briefcase, Check, Search, X } from "lucide-react";
+
+const SAVED_FILTERS_KEY = "skyscout-saved-filters-v1";
+
+export function FlightDealsApp() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const [filters, setFilters] = useState<FilterState>(() =>
+    parseFiltersFromSearchParams(new URLSearchParams(searchParams.toString()))
+  );
+  const [locale, setLocale] = useState<Locale>("zh-HK");
+  const [currency, setCurrency] = useState<CurrencyCode>("HKD");
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [selectedDeal, setSelectedDeal] = useState<EvaluatedDeal | null>(null);
+
+  const [savedPresets, setSavedPresets] = useState<SavedFilterPreset[]>([]);
+  const [toast, setToast] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<ViewMode>("grid");
+  const [liveDealsOverride, setLiveDealsOverride] = useState<{
+    origin: string;
+    source: DataSourceMode;
+    deals: RouteDeal[];
+  } | null>(null);
+
+  const isZh = locale === "zh-HK";
+
+  // Hydrate theme, saved filters, and alerts from localStorage
+  useEffect(() => {
+    try {
+      const isDark = document.documentElement.classList.contains("dark");
+      setTheme(isDark ? "dark" : "light");
+
+      const rawPresets = localStorage.getItem(SAVED_FILTERS_KEY);
+      if (rawPresets) setSavedPresets(JSON.parse(rawPresets));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  // Sync filters to URL
+  useEffect(() => {
+    const qs = serializeFiltersToQuery(filters);
+    router.replace(`/${qs}`, { scroll: false });
+  }, [filters, router]);
+
+  // Background check against /api/deals (upgrades to live API automatically when keys are configured)
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/deals?origin=${filters.origin}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          data: { origin: string; source: DataSourceMode; deals: RouteDeal[] } | null
+        ) => {
+          if (!active || !data || !data.deals) return;
+          setLiveDealsOverride({
+            origin: data.origin,
+            source: data.source,
+            deals: data.deals,
+          });
+        }
+      )
+      .catch(() => {
+        // stay on local snapshot
+      });
+    return () => {
+      active = false;
+    };
+  }, [filters.origin]);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast((curr) => (curr === msg ? null : curr)), 2600);
+  };
+
+  const updateFilters = (patch: Partial<FilterState>) => {
+    setFilters((prev) => ({ ...prev, ...patch }));
+  };
+
+  const resetFilters = () => {
+    setFilters({ ...DEFAULT_FILTERS, origin: filters.origin });
+  };
+
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.classList.toggle("dark", next === "dark");
+    try {
+      localStorage.setItem("skyscout-theme", next);
+    } catch {
+      // ignore
+    }
+  };
+
+  const originDeals = useMemo(() => {
+    if (liveDealsOverride && liveDealsOverride.origin === filters.origin) {
+      return liveDealsOverride.deals;
+    }
+    return getDealsForOrigin(filters.origin);
+  }, [filters.origin, liveDealsOverride]);
+
+  const dataSource: DataSourceMode =
+    liveDealsOverride && liveDealsOverride.origin === filters.origin
+      ? liveDealsOverride.source
+      : "snapshot";
+
+  const regionCounts = useMemo(() => {
+    const counts: Record<RegionKey, number> = {
+      japan: 0,
+      southeast_asia: 0,
+      northeast_asia: 0,
+      europe: 0,
+      americas_oceania: 0,
+      south_asia_me: 0,
+    };
+    for (const d of originDeals) counts[d.region] += 1;
+    return counts;
+  }, [originDeals]);
+
+  const evaluated = useMemo(
+    () => evaluateDeals(originDeals, filters),
+    [originDeals, filters]
+  );
+
+  const activeFilterCount = useMemo(() => {
+    let n = 0;
+    if (filters.query) n++;
+    if (filters.regions.length > 0) n++;
+    if (filters.startDate || filters.endDate) n++;
+    if (filters.maxBudgetHkd !== null) n++;
+    if (filters.duration !== "all") n++;
+    if (filters.directOnly) n++;
+    if (filters.carrier !== "all") n++;
+    if (filters.includeBag20kg) n++;
+    if (filters.noRedEye) n++;
+    if (filters.stealsOnly) n++;
+    return n;
+  }, [filters]);
+
+  const handleShare = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      showToast(
+        isZh ? "連結已複製，可以貼俾朋友格價！" : "Search link copied to clipboard!"
+      );
+    } catch {
+      showToast(isZh ? "請直接複製瀏覽器網址" : "Copy the URL from your address bar");
+    }
+  };
+
+  const handleSavePreset = (name: string) => {
+    const next: SavedFilterPreset = {
+      id: `${Date.now()}`,
+      name,
+      queryString: serializeFiltersToQuery(filters),
+      createdAt: new Date().toISOString(),
+    };
+    const updated = [next, ...savedPresets].slice(0, 8);
+    setSavedPresets(updated);
+    localStorage.setItem(SAVED_FILTERS_KEY, JSON.stringify(updated));
+    showToast(isZh ? `已儲存篩選「${name}」` : `Saved preset "${name}"`);
+  };
+
+  const applyPreset = (preset: SavedFilterPreset) => {
+    const sp = new URLSearchParams(preset.queryString.replace(/^\?/, ""));
+    setFilters(parseFiltersFromSearchParams(sp));
+  };
+
+  const deletePreset = (id: string) => {
+    const updated = savedPresets.filter((p) => p.id !== id);
+    setSavedPresets(updated);
+    localStorage.setItem(SAVED_FILTERS_KEY, JSON.stringify(updated));
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      {/* Row 1: Compact Sticky Header */}
+      <HeaderBar
+        origin={filters.origin}
+        onOriginChange={(origin) => updateFilters({ origin })}
+        query={filters.query}
+        onQueryChange={(query) => updateFilters({ query })}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        locale={locale}
+        onLocaleToggle={() => setLocale((l) => (l === "zh-HK" ? "en" : "zh-HK"))}
+        currency={currency}
+        onCurrencyChange={setCurrency}
+        theme={theme}
+        onThemeToggle={toggleTheme}
+        onShare={handleShare}
+      />
+
+      {/* Row 2: Full-Width Horizontal Sticky Filter Bar */}
+      <FilterBar
+        filters={filters}
+        onChange={updateFilters}
+        onReset={resetFilters}
+        locale={locale}
+        regionCounts={regionCounts}
+        activeFilterCount={activeFilterCount}
+        onSavePreset={handleSavePreset}
+      />
+
+      {/* Main Full-Width Content Canvas */}
+      <main className="mx-auto w-full max-w-[1400px] px-4 sm:px-6 py-6 flex-1 space-y-7">
+        {/* Mobile Search Bar (< md) */}
+        <div className="relative md:hidden">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <input
+            type="text"
+            value={filters.query}
+            onChange={(e) => updateFilters({ query: e.target.value })}
+            placeholder={
+              isZh
+                ? "搜尋目的地（大阪、tokyo、LHR）…"
+                : "Search destination (Osaka, tokyo, LHR)…"
+            }
+            className="w-full h-10 pl-10 pr-9 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111a2e] text-sm"
+          />
+          {filters.query && (
+            <button
+              type="button"
+              onClick={() => updateFilters({ query: "" })}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Saved Presets Strip (only when presets exist) */}
+        {savedPresets.length > 0 && (
+          <div className="flex items-center flex-wrap gap-1.5">
+            <span className="text-[11px] font-semibold text-slate-400 mr-1">
+              {isZh ? "已儲存：" : "Saved:"}
+            </span>
+            {savedPresets.map((p) => (
+              <div
+                key={p.id}
+                className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 pl-2.5 pr-1.5 py-1 text-xs font-medium text-sky-700 dark:text-sky-300"
+              >
+                <button
+                  type="button"
+                  onClick={() => applyPreset(p)}
+                  className="hover:underline cursor-pointer"
+                >
+                  {p.name}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deletePreset(p.id)}
+                  className="p-0.5 rounded-full hover:bg-sky-500/20 cursor-pointer"
+                  aria-label="Remove preset"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Active View */}
+        {viewMode === "map" ? (
+          <PriceMapView
+            origin={filters.origin}
+            items={evaluated}
+            locale={locale}
+            currency={currency}
+            includeBag20kg={filters.includeBag20kg}
+            theme={theme}
+            onSelect={setSelectedDeal}
+          />
+        ) : viewMode === "leave" ? (
+          <LeaveOptimizerView
+            items={evaluated}
+            locale={locale}
+            currency={currency}
+            includeBag20kg={filters.includeBag20kg}
+            onSelect={setSelectedDeal}
+          />
+        ) : (
+          <>
+            {/* Editorial Spotlight: Today's Top 3 Steals */}
+            {!filters.query && evaluated.length >= 3 && (
+              <TopStealsStrip
+                items={evaluated}
+                locale={locale}
+                currency={currency}
+                includeBag20kg={filters.includeBag20kg}
+                onSelect={setSelectedDeal}
+              />
+            )}
+
+            {/* Main 3-Column Bento Grid Section */}
+            <section className="space-y-4">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h2 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+                    {isZh
+                      ? `全部航線 (${evaluated.length})`
+                      : `All Routes (${evaluated.length})`}
+                  </h2>
+                  {filters.includeBag20kg && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-600/10 text-blue-700 dark:text-blue-400 text-[11px] font-medium">
+                      <Briefcase className="h-3 w-3" />
+                      {isZh ? "已計入 20kg 寄艙行李" : "20kg bag included"}
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 text-[11px]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
+                    {dataSource === "snapshot"
+                      ? isZh
+                        ? "本地快照"
+                        : "Cached Snapshot"
+                      : `Live API (${dataSource})`}
+                  </span>
+                </div>
+                <span className="text-xs text-zinc-400 dark:text-zinc-500">
+                  {isZh
+                    ? "點擊航線查看 90 日走勢 · 點擊日期前往 Google Flights"
+                    : "Click route for 90d trend · Click date for Google Flights"}
+                </span>
+              </div>
+
+              {evaluated.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 p-14 text-center space-y-3">
+                  <p className="text-base font-semibold text-zinc-800 dark:text-zinc-200">
+                    {isZh ? "未有符合條件嘅航線" : "No matching routes"}
+                  </p>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    {isZh
+                      ? "試下放寬預算上限或重設篩選條件。"
+                      : "Try adjusting your filters or resetting your search."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-medium cursor-pointer"
+                  >
+                    {isZh ? "重設篩選" : "Reset Filters"}
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {evaluated.map((item) => (
+                    <DealCard
+                      key={item.deal.id}
+                      item={item}
+                      locale={locale}
+                      currency={currency}
+                      includeBag20kg={filters.includeBag20kg}
+                      onSelect={setSelectedDeal}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </main>
+
+      {/* Minimal Footer */}
+      <footer className="mt-12 border-t border-zinc-200 dark:border-zinc-800/90 py-6 text-center text-xs text-zinc-500 dark:text-zinc-400 px-4">
+        <p>
+          {isZh
+            ? "SkyScout 航線票價追蹤 · 所示票價為來回連稅參考價，實際價格以預訂平台為準。"
+            : "SkyScout Fare Tracker · Reference roundtrip fares; verify final pricing on the booking provider."}
+        </p>
+      </footer>
+
+      {/* Slide-Over Destination Detail Drawer */}
+      <DetailDrawer
+        item={selectedDeal}
+        onClose={() => setSelectedDeal(null)}
+        locale={locale}
+        currency={currency}
+        includeBag20kg={filters.includeBag20kg}
+      />
+
+      {/* Toast Notification */}
+      {toast && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 text-xs font-medium shadow-xl inline-flex items-center gap-2">
+          <Check className="h-3.5 w-3.5" />
+          <span>{toast}</span>
+        </div>
+      )}
+    </div>
+  );
+}

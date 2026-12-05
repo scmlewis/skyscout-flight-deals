@@ -1,0 +1,9 @@
+{
+  "name": "SkyScout 航線票價追蹤",
+  "short_name": "SkyScout",
+  "description": "Multi-origin flight fare tracker with 20kg baggage comparison, holiday planner, and 90-day price history.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b"
+}
