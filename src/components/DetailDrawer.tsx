@@ -131,8 +131,11 @@ export function DetailDrawer({
         {/* Destination Hero Header */}
         <div className="relative h-36 shrink-0 overflow-hidden bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
           <img
-            src={getDestinationPhoto(deal.destination, deal.region)}
+            src={getDestinationPhoto(deal.destination, deal.region, deal.imageUrl)}
             alt={isZh ? deal.cityZh : deal.cityEn}
+            onError={(e) => {
+              e.currentTarget.style.display = "none";
+            }}
             className="h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/90 via-zinc-950/45 to-zinc-950/30" />

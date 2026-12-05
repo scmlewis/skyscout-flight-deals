@@ -58,6 +58,7 @@ interface SerpExploreDestination {
   airline_code?: string;
   number_of_stops?: number;
   flight_duration?: number; // minutes
+  thumbnail?: string;
 }
 
 function daysBetween(startIso: string, endIso: string): number {
@@ -207,6 +208,7 @@ async function fetchFromSerpApi(
         countryEn: ref?.countryEn ?? row.country ?? "",
         region: ref?.region ?? inferRegion(row.country ?? "", lat, lng),
         coords: [lng, lat],
+        ...(row.thumbnail ? { imageUrl: row.thumbnail } : {}),
         cabin: "economy",
         median90dHkd,
         historicLowHkd: Math.min(

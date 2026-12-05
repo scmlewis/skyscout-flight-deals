@@ -328,7 +328,7 @@ async function main() {
 
     const dealMap = new Map();
 
-    const upsertChip = (destCode, meta, chip) => {
+    const upsertChip = (destCode, meta, chip, imageUrl) => {
       let deal = dealMap.get(destCode);
       if (!deal) {
         deal = {
@@ -341,6 +341,7 @@ async function main() {
           countryEn: meta.countryEn,
           region: meta.region,
           coords: meta.coords,
+          ...(imageUrl ? { imageUrl } : {}),
           cabin: "economy",
           median90dHkd: meta.medianHkd,
           historicLowHkd: chip.basePriceHkd,
@@ -415,9 +416,12 @@ async function main() {
         source: "google",
       });
 
-      upsertChip(destCode, meta, chip);
-      // Always prefer SerpApi for exact same date pair
+      upsertChip(destCode, meta, chip, row.thumbnail);
+      // Always prefer SerpApi for exact same date pair & capture real Google Travel city photo
       const deal = dealMap.get(destCode);
+      if (row.thumbnail && !deal.imageUrl) {
+        deal.imageUrl = row.thumbnail;
+      }
       deal._chipMap.set(`${chip.departDate}-${chip.returnDate}`, chip);
     }
 

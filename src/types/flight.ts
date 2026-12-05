@@ -68,6 +68,7 @@ export interface RouteDeal {
   airportEn?: string;
   region: RegionKey;
   coords: [number, number]; // [lng, lat]
+  imageUrl?: string; // Verified per-city thumbnail from live provider (e.g. SerpApi)
   cabin: CabinClass;
   /** Baseline analytics */
   median90dHkd: number;
