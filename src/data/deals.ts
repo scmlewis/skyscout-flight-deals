@@ -322,9 +322,73 @@ const ORIGIN_CONFIG: Record<
 
 const BASE_ANCHOR_DATE = "2026-12-08";
 
+// Real origin coordinates for accurate great-circle flight duration calculation
+const ORIGIN_COORDS: Record<OriginCode, [number, number]> = {
+  HKG: [113.91, 22.31],
+  MFM: [113.59, 22.15],
+  SZX: [113.81, 22.64],
+  CAN: [113.30, 23.39],
+  TPE: [121.23, 25.08],
+  SIN: [103.99, 1.36],
+};
+
+// Connecting-only carriers for specific hubs (e.g. EK connects via DXB, QR via DOH)
+const HUB_HOME_DESTINATIONS: Record<string, string[]> = {
+  EK: ["DXB"],
+  QR: ["DOH"],
+  SQ: ["SIN"],
+  BR: ["TPE"],
+  CI: ["TPE", "KHH"],
+  TG: ["BKK"],
+  KE: ["ICN"],
+  AY: ["HEL"],
+  BA: ["LHR"],
+  AF: ["CDG"],
+  LH: ["FRA"],
+  QF: ["SYD", "MEL"],
+  AC: ["YVR", "YYZ"],
+  UA: ["SFO"],
+  NH: ["NRT"],
+  JL: ["NRT"],
+};
+
+function estimateFlightMinutes(
+  originCoords: [number, number],
+  destCoords: [number, number]
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const [lng1, lat1] = originCoords;
+  const [lng2, lat2] = destCoords;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  const distKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  // Average commercial cruise + taxi/climb buffer (~790 km/h + 40 min)
+  const mins = Math.round((distKm / 790) * 60 + 40);
+  return Math.max(75, Math.round(mins / 5) * 5);
+}
+
+function canAirlineFlyDirect(
+  origin: OriginCode,
+  destination: string,
+  airlineCode: string,
+  seedHasDirectFromHkg: boolean
+): boolean {
+  const homes = HUB_HOME_DESTINATIONS[airlineCode];
+  if (homes) {
+    // Non-local hub carrier only flies direct if either origin or destination is its home hub
+    return homes.includes(origin) || homes.includes(destination);
+  }
+  if (origin === "HKG") return seedHasDirectFromHkg;
+  return true;
+}
+
 function buildRouteDeal(origin: OriginCode, seed: DestinationSeed): RouteDeal {
   const cfg = ORIGIN_CONFIG[origin];
   const rng = createRng(`${origin}-${seed.code}-2026`);
+  const directMinutes = estimateFlightMinutes(ORIGIN_COORDS[origin], seed.coords);
 
   const baseHkd = Math.round((seed.baseHkd * cfg.priceFactor) / 10) * 10;
   const median90dHkd = Math.round((seed.medianHkd * cfg.priceFactor) / 10) * 10;
@@ -370,12 +434,19 @@ function buildRouteDeal(origin: OriginCode, seed: DestinationSeed): RouteDeal {
     }
 
     const basePriceHkd = Math.round((baseHkd * multiplier) / 10) * 10;
+    const directPossible = canAirlineFlyDirect(
+      origin,
+      seed.code,
+      airline.code,
+      seed.hasDirectFromHkg
+    );
     const isDirect =
-      origin === "HKG"
-        ? seed.hasDirectFromHkg && (airline.type === "LCC" || rng() < 0.78)
-        : rng() < 0.65;
+      directPossible &&
+      (origin === "HKG"
+        ? airline.type === "LCC" || rng() < 0.85
+        : rng() < 0.72);
     const stops: 0 | 1 = isDirect ? 0 : 1;
-    const flightMinutes = seed.flightMinutes + (stops === 1 ? 135 + Math.floor(rng() * 90) : 0);
+    const flightMinutes = directMinutes + (stops === 1 ? 140 + Math.floor(rng() * 85) : 0);
     const isRedEye = airline.type === "LCC" ? rng() < 0.32 : rng() < 0.14;
 
     const discountPct = (median90dHkd - basePriceHkd) / median90dHkd;

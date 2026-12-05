@@ -131,7 +131,7 @@ export function FlightDealsApp() {
   const dataSource: DataSourceMode =
     liveDealsOverride && liveDealsOverride.origin === filters.origin
       ? liveDealsOverride.source
-      : "snapshot";
+      : "demo";
 
   const regionCounts = useMemo(() => {
     const counts: Record<RegionKey, number> = {
@@ -339,12 +339,24 @@ export function FlightDealsApp() {
                     </span>
                   )}
                   <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 text-[11px]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
-                    {dataSource === "snapshot"
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        dataSource === "demo"
+                          ? "bg-orange-500"
+                          : "bg-blue-600 dark:bg-blue-400"
+                      }`}
+                    />
+                    {dataSource === "demo"
                       ? isZh
-                        ? "本地快照"
-                        : "Cached Snapshot"
-                      : `Live API (${dataSource})`}
+                        ? "示範票價 (未連接即時 API)"
+                        : "Demo Fares"
+                      : dataSource === "serpapi"
+                        ? isZh
+                          ? "即時票價 · Google Flights"
+                          : "Live · Google Flights"
+                        : isZh
+                          ? "即時票價 · Travelpayouts"
+                          : "Live · Travelpayouts"}
                   </span>
                 </div>
                 <span className="text-xs text-zinc-400 dark:text-zinc-500">

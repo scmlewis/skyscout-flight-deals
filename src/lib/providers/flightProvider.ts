@@ -1,7 +1,9 @@
+import { AIRLINES } from "@/data/airlines";
 import { getDealsForOrigin } from "@/data/deals";
-import type { OriginCode, RouteDeal } from "@/types/flight";
+import { matchHolidayTag } from "@/lib/holidays";
+import type { FareDateChip, OriginCode, PriceTier, RouteDeal } from "@/types/flight";
 
-export type DataSourceMode = "travelpayouts" | "amadeus" | "snapshot";
+export type DataSourceMode = "serpapi" | "travelpayouts" | "demo";
 
 export interface DealsFetchResult {
   origin: OriginCode;
@@ -10,6 +12,138 @@ export interface DealsFetchResult {
   deals: RouteDeal[];
 }
 
+// ---------------------------------------------------------------------------
+// 1. SerpApi — Google Travel Explore (100% Google Flights Match for HK/APAC)
+// ---------------------------------------------------------------------------
+interface SerpExploreDestination {
+  name?: string;
+  country?: string;
+  destination_airport?: { code?: string };
+  gps_coordinates?: { latitude?: number; longitude?: number };
+  start_date?: string; // YYYY-MM-DD
+  end_date?: string; // YYYY-MM-DD
+  flight_price?: number;
+  airline?: string;
+  airline_code?: string;
+  number_of_stops?: number;
+  flight_duration?: number; // minutes
+}
+
+function daysBetween(startIso: string, endIso: string): number {
+  const s = new Date(`${startIso}T00:00:00Z`).getTime();
+  const e = new Date(`${endIso}T00:00:00Z`).getTime();
+  return Math.max(1, Math.round((e - s) / 86400000));
+}
+
+function classifyTier(priceHkd: number, medianHkd: number): PriceTier {
+  const discount = (medianHkd - priceHkd) / Math.max(1, medianHkd);
+  if (discount >= 0.34) return "steal";
+  if (discount >= 0.22) return "great";
+  if (discount >= 0.12) return "good";
+  return "standard";
+}
+
+async function fetchFromSerpApi(
+  origin: OriginCode,
+  apiKey: string
+): Promise<RouteDeal[] | null> {
+  try {
+    const url = new URL("https://serpapi.com/search.json");
+    url.searchParams.set("engine", "google_travel_explore");
+    url.searchParams.set("departure_id", origin);
+    url.searchParams.set("currency", "HKD");
+    url.searchParams.set("hl", "zh-tw");
+    url.searchParams.set("gl", "hk");
+    url.searchParams.set("type", "1"); // Round trip
+    url.searchParams.set("api_key", apiKey);
+
+    const res = await fetch(url.toString(), { next: { revalidate: 21600 } });
+    if (!res.ok) return null;
+
+    const json = (await res.json()) as {
+      destinations?: SerpExploreDestination[];
+    };
+    const rows = json.destinations ?? [];
+    if (rows.length === 0) return null;
+
+    const referenceByCode = new Map(
+      getDealsForOrigin(origin).map((d) => [d.destination, d])
+    );
+
+    const liveDeals: RouteDeal[] = [];
+
+    for (const row of rows) {
+      const destCode = row.destination_airport?.code?.toUpperCase();
+      if (!destCode || !row.flight_price || !row.start_date || !row.end_date) {
+        continue;
+      }
+
+      const ref = referenceByCode.get(destCode);
+      const airlineCode = (row.airline_code ?? "").toUpperCase();
+      const airline = AIRLINES[airlineCode];
+      const carrierType = airline?.type ?? "FSC";
+      const bagFee20kgHkd = airline?.bagFee20kgHkd ?? 0;
+      const stops: 0 | 1 = (row.number_of_stops ?? 0) === 0 ? 0 : 1;
+      const days = daysBetween(row.start_date, row.end_date);
+      const median90dHkd =
+        ref?.median90dHkd ?? Math.round((row.flight_price * 1.28) / 10) * 10;
+
+      const chip: FareDateChip = {
+        departDate: row.start_date,
+        returnDate: row.end_date,
+        days,
+        basePriceHkd: Math.round(row.flight_price),
+        bagFee20kgHkd,
+        airlineCode: airline?.code ?? (airlineCode || "CX"),
+        carrierType,
+        stops,
+        flightMinutes: row.flight_duration ?? ref?.bestFlightMinutes ?? 240,
+        isRedEye: false,
+        tier: classifyTier(row.flight_price, median90dHkd),
+        holidayTag: matchHolidayTag(row.start_date, row.end_date),
+      };
+
+      const lng = row.gps_coordinates?.longitude ?? ref?.coords[0] ?? 120;
+      const lat = row.gps_coordinates?.latitude ?? ref?.coords[1] ?? 25;
+
+      liveDeals.push({
+        id: `${origin}-${destCode}`,
+        origin,
+        destination: destCode,
+        cityZh: ref?.cityZh ?? row.name ?? destCode,
+        cityEn: ref?.cityEn ?? row.name ?? destCode,
+        countryZh: ref?.countryZh ?? row.country ?? "",
+        countryEn: ref?.countryEn ?? row.country ?? "",
+        region: ref?.region ?? "southeast_asia",
+        coords: [lng, lat],
+        cabin: "economy",
+        median90dHkd,
+        historicLowHkd: Math.min(
+          ref?.historicLowHkd ?? row.flight_price,
+          row.flight_price
+        ),
+        lastWeekLowestHkd: ref?.lastWeekLowestHkd ?? row.flight_price,
+        bestFlightMinutes: chip.flightMinutes,
+        hasDirect: stops === 0,
+        cheapestLccCode: carrierType === "LCC" ? chip.airlineCode : ref?.cheapestLccCode,
+        cheapestFscCode: carrierType === "FSC" ? chip.airlineCode : ref?.cheapestFscCode,
+        chips: [chip],
+        priceHistory: ref?.priceHistory ?? [
+          { date: new Date().toISOString().slice(0, 10), priceHkd: chip.basePriceHkd },
+        ],
+        updatedAt: new Date().toISOString(),
+      });
+    }
+
+    return liveDeals.length > 0 ? liveDeals : null;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 2. Travelpayouts / Aviasales v3 — Exact Live Dates, Airlines & Stops
+// ---------------------------------------------------------------------------
 interface TravelpayoutsItem {
   destination: string;
   price: number;
@@ -17,80 +151,123 @@ interface TravelpayoutsItem {
   departure_at: string;
   return_at: string;
   transfers?: number;
+  duration_to?: number;
 }
 
-/**
- * Fetches live cached prices from Travelpayouts / Aviasales v3 API when TRAVELPAYOUTS_TOKEN is set,
- * overlaying fresh prices onto our curated route metadata & 90-day baselines.
- */
 async function fetchFromTravelpayouts(
   origin: OriginCode,
   token: string
 ): Promise<RouteDeal[] | null> {
   try {
-    const url = `https://api.travelpayouts.com/aviasales/v3/prices_for_dates?origin=${origin}&currency=hkd&sorting=price&direct=false&limit=100&one_way=false&token=${encodeURIComponent(
+    const url = `https://api.travelpayouts.com/aviasales/v3/prices_for_dates?origin=${origin}&currency=hkd&sorting=price&direct=false&limit=150&one_way=false&token=${encodeURIComponent(
       token
     )}`;
-    const res = await fetch(url, { next: { revalidate: 3600 } });
+    const res = await fetch(url, { next: { revalidate: 10800 } });
     if (!res.ok) return null;
+
     const json = (await res.json()) as { data?: TravelpayoutsItem[] };
-    if (!json.data || json.data.length === 0) return null;
+    const rows = json.data ?? [];
+    if (rows.length === 0) return null;
 
     const byDest = new Map<string, TravelpayoutsItem[]>();
-    for (const row of json.data) {
-      const list = byDest.get(row.destination) ?? [];
+    for (const row of rows) {
+      if (!row.destination || !row.price || !row.departure_at || !row.return_at) {
+        continue;
+      }
+      const code = row.destination.toUpperCase();
+      const list = byDest.get(code) ?? [];
       list.push(row);
-      byDest.set(row.destination, list);
+      byDest.set(code, list);
     }
 
     const baseDeals = getDealsForOrigin(origin);
-    return baseDeals.map((deal) => {
+    const liveDeals: RouteDeal[] = [];
+
+    for (const deal of baseDeals) {
       const liveRows = byDest.get(deal.destination);
-      if (!liveRows || liveRows.length === 0) return deal;
+      if (!liveRows || liveRows.length === 0) continue;
 
-      const updatedChips = deal.chips.map((chip, idx) => {
-        const live = liveRows[idx % liveRows.length];
-        if (!live || !live.price) return chip;
-        return {
-          ...chip,
-          basePriceHkd: Math.round(live.price),
-          stops: (live.transfers ?? 0) === 0 ? (0 as const) : (1 as const),
-        };
-      });
+      const chips: FareDateChip[] = liveRows
+        .map((r) => {
+          const departDate = r.departure_at.slice(0, 10);
+          const returnDate = r.return_at.slice(0, 10);
+          const airlineCode = (r.airline ?? "").toUpperCase();
+          const airline = AIRLINES[airlineCode];
+          const carrierType = airline?.type ?? "FSC";
+          const bagFee20kgHkd = airline?.bagFee20kgHkd ?? 0;
+          const stops: 0 | 1 = (r.transfers ?? 0) === 0 ? 0 : 1;
 
-      return {
+          return {
+            departDate,
+            returnDate,
+            days: daysBetween(departDate, returnDate),
+            basePriceHkd: Math.round(r.price),
+            bagFee20kgHkd,
+            airlineCode: airline?.code ?? (airlineCode || "CX"),
+            carrierType,
+            stops,
+            flightMinutes: r.duration_to ?? deal.bestFlightMinutes,
+            isRedEye: false,
+            tier: classifyTier(r.price, deal.median90dHkd),
+            holidayTag: matchHolidayTag(departDate, returnDate),
+          };
+        })
+        .sort((a, b) => a.departDate.localeCompare(b.departDate));
+
+      if (chips.length === 0) continue;
+
+      const lowest = Math.min(...chips.map((c) => c.basePriceHkd));
+      liveDeals.push({
         ...deal,
-        chips: updatedChips,
+        historicLowHkd: Math.min(deal.historicLowHkd, lowest),
+        bestFlightMinutes: Math.min(...chips.map((c) => c.flightMinutes)),
+        hasDirect: chips.some((c) => c.stops === 0),
+        chips,
         updatedAt: new Date().toISOString(),
-      };
-    });
+      });
+    }
+
+    return liveDeals.length > 0 ? liveDeals : null;
   } catch {
     return null;
   }
 }
 
-/**
- * Pluggable flight data provider with automatic graceful fallback to the pre-computed snapshot.
- */
+// ---------------------------------------------------------------------------
+// Unified Provider Entrypoint (SerpApi > Travelpayouts > Demo Snapshot)
+// ---------------------------------------------------------------------------
 export async function fetchDealsWithFallback(
   origin: OriginCode
 ): Promise<DealsFetchResult> {
+  const serpKey = process.env.SERPAPI_KEY;
+  if (serpKey) {
+    const serpDeals = await fetchFromSerpApi(origin, serpKey);
+    if (serpDeals) {
+      return {
+        origin,
+        source: "serpapi",
+        fetchedAt: new Date().toISOString(),
+        deals: serpDeals,
+      };
+    }
+  }
+
   const tpToken = process.env.TRAVELPAYOUTS_TOKEN;
   if (tpToken) {
-    const liveDeals = await fetchFromTravelpayouts(origin, tpToken);
-    if (liveDeals) {
+    const tpDeals = await fetchFromTravelpayouts(origin, tpToken);
+    if (tpDeals) {
       return {
         origin,
         source: "travelpayouts",
         fetchedAt: new Date().toISOString(),
-        deals: liveDeals,
+        deals: tpDeals,
       };
     }
   }
 
   return {
     origin,
-    source: "snapshot",
+    source: "demo",
     fetchedAt: new Date().toISOString(),
     deals: getDealsForOrigin(origin),
   };
