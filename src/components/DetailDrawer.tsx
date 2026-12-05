@@ -47,6 +47,16 @@ export function DetailDrawer({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  // Lock background scroll while drawer is open (prevents iOS background scroll bleed)
+  useEffect(() => {
+    if (!item) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [item]);
+
   if (!item) return null;
 
   const { deal, matchingChips, bestChip, dealScore } = item;
@@ -76,9 +86,9 @@ export function DetailDrawer({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+    <div className="fixed inset-0 z-[1000] flex justify-end">
       <div
-        className="fixed inset-0 bg-zinc-950/55 backdrop-blur-xs"
+        className="fixed inset-0 bg-zinc-950/60 backdrop-blur-xs"
         onClick={onClose}
       />
 
@@ -86,10 +96,10 @@ export function DetailDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={isZh ? `${deal.cityZh} 航線詳情` : `${deal.cityEn} route details`}
-        className="relative z-10 w-full max-w-xl h-full bg-white dark:bg-[#09090b] border-l border-zinc-200 dark:border-zinc-800 shadow-2xl flex flex-col overflow-hidden"
+        className="relative z-10 w-full max-w-xl h-[100dvh] bg-white dark:bg-[#09090b] border-l border-zinc-200 dark:border-zinc-800 shadow-2xl flex flex-col overflow-hidden"
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 text-xs">
               <span className="font-mono font-semibold text-blue-600 dark:text-blue-400">
@@ -108,15 +118,15 @@ export function DetailDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="h-9 w-9 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-zinc-500 dark:text-zinc-300 cursor-pointer"
-            aria-label="Close"
+            className="h-10 w-10 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-zinc-500 dark:text-zinc-300 cursor-pointer shrink-0"
+            aria-label={isZh ? "關閉" : "Close"}
           >
-            <X className="h-4 w-4" />
+            <X className="h-4.5 w-4.5" />
           </button>
         </div>
 
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+        {/* Scrollable Content with iOS safe-area bottom clearance */}
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 pb-20 sm:pb-8 space-y-5">
           <PriceSparkline
             points={deal.priceHistory}
             median90dHkd={deal.median90dHkd}

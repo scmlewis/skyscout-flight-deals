@@ -220,12 +220,14 @@ export function FlightDealsApp() {
         onShare={handleShare}
       />
 
-      {/* Row 2: Full-Width Horizontal Sticky Filter Bar */}
+      {/* Row 2: Full-Width Horizontal Filter Bar (sticky on md+, scrolls away cleanly on mobile) */}
       <FilterBar
         filters={filters}
         onChange={updateFilters}
         onReset={resetFilters}
         locale={locale}
+        currency={currency}
+        onCurrencyChange={setCurrency}
         regionCounts={regionCounts}
         activeFilterCount={activeFilterCount}
         onSavePreset={handleSavePreset}

@@ -34,6 +34,16 @@
   border: none !important;
 }
 
+.dark .leaflet-control-attribution {
+  background: rgba(9, 9, 11, 0.78) !important;
+  color: #a1a1aa !important;
+  border-top-left-radius: 6px;
+}
+
+.dark .leaflet-control-attribution a {
+  color: #d4d4d8 !important;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

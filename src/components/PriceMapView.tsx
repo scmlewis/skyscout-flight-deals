@@ -279,6 +279,7 @@ export function PriceMapView({
       });
 
       marker.on("click", () => {
+        setHoveredId(null);
         onSelect(item);
       });
     }
@@ -347,15 +348,15 @@ export function PriceMapView({
         </div>
       </div>
 
-      {/* Real Interactive Leaflet Map Canvas */}
-      <div className="relative rounded-2xl border border-slate-200 dark:border-slate-800 bg-[#d5dce2] dark:bg-[#1b222c] overflow-hidden shadow-sm">
+      {/* Real Interactive Leaflet Map Canvas (isolated stacking context so Leaflet panes never bleed over drawers) */}
+      <div className="relative isolate z-0 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-[#d5dce2] dark:bg-[#1b222c] overflow-hidden shadow-sm">
         <div
           ref={containerRef}
-          className="w-full h-[520px] sm:h-[600px] z-0"
+          className="w-full h-[62dvh] min-h-[400px] sm:h-[600px] z-0"
         />
 
         {/* Legend Pill */}
-        <div className="absolute bottom-3 left-3 z-[400] flex items-center gap-3 px-3 py-1.5 rounded-full bg-white/95 dark:bg-zinc-950/90 backdrop-blur-md border border-zinc-200 dark:border-zinc-800 text-[11px] shadow-sm pointer-events-none">
+        <div className="absolute bottom-3 left-3 z-[400] flex items-center gap-2.5 sm:gap-3 px-2.5 sm:px-3 py-1.5 rounded-full bg-white/95 dark:bg-zinc-950/90 backdrop-blur-md border border-zinc-200 dark:border-zinc-800 text-[11px] shadow-sm pointer-events-none">
           <span className="inline-flex items-center gap-1.5 font-medium">
             <span className="h-2.5 w-2.5 rounded-full bg-orange-600" />
             {isZh ? "罕見低價" : "Rare Low"}
@@ -373,20 +374,20 @@ export function PriceMapView({
           </span>
         </div>
 
-        {/* Floating Hover Preview Card */}
+        {/* Floating Hover Preview Card (desktop pointer hover only; hidden on mobile touch) */}
         {hoveredItem && (
-          <div className="absolute top-3 right-3 z-[400] w-72 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-[#111a2e]/95 backdrop-blur-md p-4 shadow-xl pointer-events-none">
+          <div className="hidden sm:block absolute top-3 right-3 z-[400] w-72 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#111113]/95 backdrop-blur-md p-4 shadow-xl pointer-events-none">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-bold text-slate-900 dark:text-white">
+                  <span className="text-sm font-semibold text-zinc-950 dark:text-white">
                     {isZh ? hoveredItem.deal.cityZh : hoveredItem.deal.cityEn}
                   </span>
-                  <span className="text-[11px] font-mono text-slate-400">
+                  <span className="text-[11px] font-mono text-zinc-400">
                     {hoveredItem.deal.destination}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
                   {isZh
                     ? REGION_LABELS[hoveredItem.deal.region].zh
                     : REGION_LABELS[hoveredItem.deal.region].en}
@@ -396,35 +397,41 @@ export function PriceMapView({
                       ? "直航"
                       : "Direct"
                     : isZh
-                      ? "1程轉機"
+                      ? "1 程轉機"
                       : "1 stop"}
                   {" · "}
                   {formatDuration(hoveredItem.bestChip.flightMinutes, locale)}
                 </p>
               </div>
               <div className="text-right shrink-0">
-                <div className="text-base font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">
+                <div className="text-base font-bold tabular-nums text-zinc-950 dark:text-white">
                   {formatPrice(
                     chipEffectivePrice(hoveredItem.bestChip, includeBag20kg),
                     currency
                   )}
                 </div>
                 {hoveredItem.discountPct > 0 && (
-                  <span className="text-[10px] font-bold text-rose-500">
+                  <span
+                    className={`text-[10px] font-semibold ${
+                      hoveredItem.isSteal
+                        ? "text-orange-600 dark:text-orange-400"
+                        : "text-blue-600 dark:text-blue-400"
+                    }`}
+                  >
                     -{hoveredItem.discountPct}%
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="mt-2.5 pt-2.5 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
               <span className="inline-flex items-center gap-1">
                 <Plane className="h-3 w-3" />
                 {isZh
                   ? AIRLINES[hoveredItem.bestChip.airlineCode]?.nameZh
                   : AIRLINES[hoveredItem.bestChip.airlineCode]?.nameEn}
               </span>
-              <span className="font-medium text-slate-700 dark:text-slate-200">
+              <span className="font-medium text-zinc-700 dark:text-zinc-200">
                 {formatChipDate(hoveredItem.bestChip.departDate, locale)} ·{" "}
                 {hoveredItem.bestChip.days}
                 {isZh ? "日" : "d"}
@@ -433,19 +440,19 @@ export function PriceMapView({
 
             <div className="mt-2 flex items-center justify-between text-[10px]">
               {hoveredItem.isSteal ? (
-                <span className="inline-flex items-center gap-0.5 text-rose-500 font-semibold">
+                <span className="inline-flex items-center gap-0.5 text-orange-600 dark:text-orange-400 font-semibold">
                   <Flame className="h-3 w-3" />
-                  {isZh ? "接近歷史低位" : "Near historic low"}
+                  {isZh ? "接近近季低位" : "Near seasonal low"}
                 </span>
               ) : (
-                <span className="text-slate-400">
+                <span className="text-zinc-400">
                   {isZh
-                    ? `${hoveredItem.matchingChips.length} 個平飛日子`
-                    : `${hoveredItem.matchingChips.length} cheap dates`}
+                    ? `${hoveredItem.matchingChips.length} 個精選日期`
+                    : `${hoveredItem.matchingChips.length} dates`}
                 </span>
               )}
-              <span className="text-sky-600 dark:text-sky-400 font-semibold">
-                {isZh ? "點擊睇詳情 →" : "Click for details →"}
+              <span className="text-blue-600 dark:text-blue-400 font-medium">
+                {isZh ? "點擊查看詳情 →" : "Click for details →"}
               </span>
             </div>
           </div>
