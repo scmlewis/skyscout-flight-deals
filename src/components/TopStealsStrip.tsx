@@ -4,8 +4,8 @@ import { AIRLINES, formatPrice } from "@/data/airlines";
 import { CountryFlag } from "@/components/CountryFlag";
 import { getDestinationPhoto } from "@/data/destinationsMedia";
 import type { EvaluatedDeal } from "@/lib/filterEngine";
-import { formatChipDate, formatDuration } from "@/lib/i18n";
-import type { CurrencyCode, Locale } from "@/types/flight";
+import { formatDuration, formatShortDate } from "@/lib/i18n";
+import type { CurrencyCode, FareDateChip, Locale } from "@/types/flight";
 import { ArrowUpRight, Plane } from "lucide-react";
 
 interface TopStealsStripProps {
@@ -13,7 +13,7 @@ interface TopStealsStripProps {
   locale: Locale;
   currency: CurrencyCode;
   includeBag20kg: boolean;
-  onSelect: (item: EvaluatedDeal) => void;
+  onSelect: (item: EvaluatedDeal, initialChip?: FareDateChip) => void;
 }
 
 export function TopStealsStrip({
@@ -107,7 +107,7 @@ export function TopStealsStrip({
                     {bestChip.airlineCode}
                   </span>
                   <span className="text-zinc-600 dark:text-zinc-400 truncate">
-                    {formatChipDate(bestChip.departDate, locale)} · {bestChip.days}
+                    {formatShortDate(bestChip.departDate, locale)} · {bestChip.days}
                     {isZh ? "日" : "d"}
                     {includeBag20kg ? " · 20kg" : ""}
                     {airline ? ` · ${isZh ? airline.nameZh : airline.nameEn}` : ""}

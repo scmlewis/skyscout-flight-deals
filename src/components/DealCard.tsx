@@ -2,10 +2,9 @@
 
 import { AIRLINES, formatPrice } from "@/data/airlines";
 import { CountryFlag } from "@/components/CountryFlag";
-import { buildBookingLinks } from "@/lib/booking";
 import { chipEffectivePrice, type EvaluatedDeal } from "@/lib/filterEngine";
-import { formatChipDate, formatDuration } from "@/lib/i18n";
-import type { CurrencyCode, Locale } from "@/types/flight";
+import { formatDuration, formatShortDate } from "@/lib/i18n";
+import type { CurrencyCode, FareDateChip, Locale } from "@/types/flight";
 import { ArrowRight, Briefcase, Plane } from "lucide-react";
 
 interface DealCardProps {
@@ -13,7 +12,7 @@ interface DealCardProps {
   locale: Locale;
   currency: CurrencyCode;
   includeBag20kg: boolean;
-  onSelect: (item: EvaluatedDeal) => void;
+  onSelect: (item: EvaluatedDeal, initialChip?: FareDateChip) => void;
 }
 
 export function DealCard({
@@ -35,11 +34,13 @@ export function DealCard({
     .slice(0, 3)
     .sort((a, b) => a.departDate.localeCompare(b.departDate));
 
-  const lowRef = deal.historicLowHkd;
-  const highRef = Math.max(lowRef + 200, deal.median90dHkd);
+  const bagAdj = includeBag20kg ? 260 : 0;
+  const lowRef = deal.historicLowHkd + bagAdj;
+  const medianRef = deal.median90dHkd + bagAdj;
+  const highRef = Math.max(lowRef + 200, medianRef);
   const posPct = Math.max(
     4,
-    Math.min(96, ((bestChip.basePriceHkd - lowRef) / (highRef - lowRef)) * 100)
+    Math.min(96, ((bestPriceHkd - lowRef) / (highRef - lowRef)) * 100)
   );
 
   const gaugeLabel =
@@ -57,8 +58,16 @@ export function DealCard({
 
   return (
     <article
+      role="button"
+      tabIndex={0}
       onClick={() => onSelect(item)}
-      className="group flex flex-col justify-between rounded-xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-[#111113] p-5 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer"
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect(item);
+        }
+      }}
+      className="group flex flex-col justify-between rounded-xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-[#111113] p-5 hover:border-zinc-300 dark:hover:border-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 transition-colors cursor-pointer"
     >
       <div>
         {/* Row 1: Route Tag + Destination + Price */}
@@ -139,7 +148,7 @@ export function DealCard({
             <span className="text-zinc-600 dark:text-zinc-400">{gaugeLabel}</span>
             <span className="text-zinc-400 dark:text-zinc-500 tabular-nums">
               {isZh ? "90日中位 " : "90d med "}
-              {formatPrice(deal.median90dHkd, currency)}
+              {formatPrice(medianRef, currency)}
             </span>
           </div>
           <div className="relative h-1 rounded-full bg-zinc-200 dark:bg-zinc-800">
@@ -160,29 +169,23 @@ export function DealCard({
         <div className="mt-4 grid grid-cols-3 gap-1.5">
           {topDates.map((chip) => {
             const effPrice = chipEffectivePrice(chip, includeBag20kg);
-            const googleLink = buildBookingLinks(
-              deal.origin,
-              deal.destination,
-              chip.departDate,
-              chip.returnDate,
-              chip.stops === 0
-            )[0].url;
             return (
-              <a
+              <button
                 key={`${chip.departDate}-${chip.returnDate}`}
-                href={googleLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="flex flex-col rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 hover:border-blue-600/50 hover:bg-blue-600/[0.04] px-2.5 py-2 transition"
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelect(item, chip);
+                }}
+                className="flex flex-col text-left rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 hover:border-blue-600/50 hover:bg-blue-600/[0.04] px-2.5 py-2 transition cursor-pointer"
               >
                 <span className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate flex items-center gap-1">
                   {chip.holidayTag && (
                     <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400 shrink-0" />
                   )}
-                  {formatChipDate(chip.departDate, locale)}
+                  {formatShortDate(chip.departDate, locale)}
                 </span>
-                <div className="mt-0.5 flex items-baseline justify-between gap-1">
+                <div className="mt-0.5 flex items-baseline justify-between gap-1 w-full">
                   <span className="text-xs font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
                     {formatPrice(effPrice, currency)}
                   </span>
@@ -191,7 +194,7 @@ export function DealCard({
                     {isZh ? "日" : "d"}
                   </span>
                 </div>
-              </a>
+              </button>
             );
           })}
         </div>

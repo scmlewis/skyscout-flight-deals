@@ -13,23 +13,28 @@ import {
   formatMonthHeading,
 } from "@/lib/i18n";
 import { PriceSparkline } from "@/components/PriceSparkline";
+import type { DataSourceMode } from "@/lib/providers/flightProvider";
 import type { CurrencyCode, FareDateChip, Locale } from "@/types/flight";
 import { Briefcase, Clock, ExternalLink, Plane, X } from "lucide-react";
 
 interface DetailDrawerProps {
   item: EvaluatedDeal | null;
+  initialChip?: FareDateChip | null;
   onClose: () => void;
   locale: Locale;
   currency: CurrencyCode;
   includeBag20kg: boolean;
+  dataSource?: DataSourceMode;
 }
 
 export function DetailDrawer({
   item,
+  initialChip,
   onClose,
   locale,
   currency,
   includeBag20kg,
+  dataSource = "demo",
 }: DetailDrawerProps) {
   const [selectedChip, setSelectedChip] = useState<FareDateChip | null>(null);
 
@@ -37,9 +42,9 @@ export function DetailDrawer({
 
   useEffect(() => {
     if (item) {
-      setSelectedChip(item.bestChip);
+      setSelectedChip(initialChip ?? item.bestChip);
     }
-  }, [item]);
+  }, [item, initialChip]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -69,8 +74,13 @@ export function DetailDrawer({
     deal.destination,
     activeChip.departDate,
     activeChip.returnDate,
-    activeChip.stops === 0
+    activeChip.stops === 0,
+    currency
   );
+  const bagAdj = includeBag20kg ? 260 : 0;
+  const sparklinePoints = bagAdj
+    ? deal.priceHistory.map((p) => ({ ...p, priceHkd: p.priceHkd + bagAdj }))
+    : deal.priceHistory;
 
   const cheapestLcc = deal.chips
     .filter((c) => c.carrierType === "LCC")
@@ -128,6 +138,20 @@ export function DetailDrawer({
               <span className="text-zinc-300 tabular-nums text-[11px]">
                 {isZh ? `評分 ${dealScore}/99` : `Score ${dealScore}/99`}
               </span>
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-950/70 text-[10px] text-zinc-200">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    dataSource === "demo" ? "bg-orange-400" : "bg-blue-400"
+                  }`}
+                />
+                {dataSource === "demo"
+                  ? isZh
+                    ? "示範票價"
+                    : "Demo"
+                  : isZh
+                    ? "即時票價"
+                    : "Live"}
+              </span>
             </div>
             <div className="mt-1.5 flex items-center gap-2">
               <CountryFlag countryEn={deal.countryEn} size={20} className="ring-white/30" />
@@ -141,10 +165,10 @@ export function DetailDrawer({
         {/* Scrollable Content with iOS safe-area bottom clearance */}
         <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 pb-20 sm:pb-8 space-y-5">
           <PriceSparkline
-            points={deal.priceHistory}
-            median90dHkd={deal.median90dHkd}
-            historicLowHkd={deal.historicLowHkd}
-            currentPriceHkd={bestChip.basePriceHkd}
+            points={sparklinePoints}
+            median90dHkd={deal.median90dHkd + bagAdj}
+            historicLowHkd={deal.historicLowHkd + bagAdj}
+            currentPriceHkd={chipEffectivePrice(activeChip, includeBag20kg)}
             currency={currency}
             locale={locale}
           />

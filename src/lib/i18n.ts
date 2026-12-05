@@ -31,6 +31,17 @@ export function formatChipDate(iso: string, locale: Locale): string {
   return `${day} ${WEEKDAYS_EN[wd]}`;
 }
 
+export function formatShortDate(iso: string, locale: Locale): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  const m = d.getUTCMonth() + 1;
+  const day = d.getUTCDate();
+  const wd = d.getUTCDay();
+  if (locale === "zh-HK") {
+    return `${m}/${day} (${WEEKDAYS_ZH[wd]})`;
+  }
+  return `${day} ${MONTHS_EN[m - 1]}`;
+}
+
 export function formatMonthHeading(yyyyMm: string, locale: Locale): string {
   const [y, m] = yyyyMm.split("-").map(Number);
   if (locale === "zh-HK") {

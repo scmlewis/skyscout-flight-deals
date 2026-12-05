@@ -5,18 +5,27 @@ import "leaflet/dist/leaflet.css";
 import type * as LeafletNS from "leaflet";
 import { AIRLINES, formatPrice } from "@/data/airlines";
 import { chipEffectivePrice, type EvaluatedDeal } from "@/lib/filterEngine";
-import { formatChipDate, formatDuration, REGION_LABELS } from "@/lib/i18n";
-import type { CurrencyCode, Locale, OriginCode } from "@/types/flight";
+import { formatDuration, formatShortDate, REGION_LABELS } from "@/lib/i18n";
+import type { DataSourceMode } from "@/lib/providers/flightProvider";
+import type {
+  CurrencyCode,
+  FareDateChip,
+  Locale,
+  OriginCode,
+  RegionKey,
+} from "@/types/flight";
 import { Flame, Globe2, Plane, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 
 interface PriceMapViewProps {
   origin: OriginCode;
   items: EvaluatedDeal[];
+  selectedRegions: RegionKey[];
+  dataSource: DataSourceMode;
   locale: Locale;
   currency: CurrencyCode;
   includeBag20kg: boolean;
   theme: "dark" | "light";
-  onSelect: (item: EvaluatedDeal) => void;
+  onSelect: (item: EvaluatedDeal, initialChip?: FareDateChip) => void;
 }
 
 // [lat, lng] for Leaflet
@@ -29,7 +38,7 @@ const ORIGIN_LATLNG: Record<OriginCode, [number, number]> = {
   SIN: [1.36, 103.99],
 };
 
-type MapFocus = "apac" | "japan" | "sea" | "europe" | "oceania" | "world";
+type MapFocus = "apac" | "japan" | "sea" | "europe" | "oceania" | "americas" | "world";
 
 const FOCUS_PRESETS: Record<
   MapFocus,
@@ -40,8 +49,29 @@ const FOCUS_PRESETS: Record<
   sea: { center: [10, 108], zoom: 5, zh: "東南亞", en: "SE Asia" },
   europe: { center: [49, 10], zoom: 4, zh: "歐洲", en: "Europe" },
   oceania: { center: [-28, 148], zoom: 4, zh: "澳紐", en: "Oceania" },
+  americas: { center: [38, -100], zoom: 3, zh: "美加", en: "Americas" },
   world: { center: [22, 80], zoom: 2, zh: "全球視角", en: "Global" },
 };
+
+function regionToMapFocus(regions: RegionKey[]): MapFocus {
+  if (regions.length === 0) return "apac";
+  if (regions.length > 1) return "world";
+  switch (regions[0]) {
+    case "japan":
+    case "northeast_asia":
+      return "japan";
+    case "southeast_asia":
+      return "sea";
+    case "europe":
+      return "europe";
+    case "americas_oceania":
+      return "world";
+    case "south_asia_me":
+      return "world";
+    default:
+      return "apac";
+  }
+}
 
 /**
  * Computes a smooth curved polyline in [lat, lng] between origin and destination.
@@ -79,6 +109,8 @@ function createCurvedArcLatLng(
 export function PriceMapView({
   origin,
   items,
+  selectedRegions,
+  dataSource,
   locale,
   currency,
   includeBag20kg,
@@ -291,6 +323,15 @@ export function PriceMapView({
     mapRef.current?.flyTo(preset.center, preset.zoom, { duration: 0.75 });
   };
 
+  // 4. Sync map viewport automatically when FilterBar regions change
+  useEffect(() => {
+    if (!mapReady || !mapRef.current) return;
+    const nextFocus = regionToMapFocus(selectedRegions);
+    setFocus(nextFocus);
+    const preset = FOCUS_PRESETS[nextFocus];
+    mapRef.current.flyTo(preset.center, preset.zoom, { duration: 0.75 });
+  }, [selectedRegions, mapReady]);
+
   return (
     <div className="space-y-3">
       {/* Map Controls Row */}
@@ -320,6 +361,22 @@ export function PriceMapView({
         </div>
 
         <div className="flex items-center gap-1.5">
+          <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 text-[11px] mr-1">
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                dataSource === "demo"
+                  ? "bg-orange-500"
+                  : "bg-blue-600 dark:bg-blue-400"
+              }`}
+            />
+            {dataSource === "demo"
+              ? isZh
+                ? "示範票價"
+                : "Demo Fares"
+              : isZh
+                ? "即時票價"
+                : "Live Fares"}
+          </span>
           <button
             type="button"
             onClick={() => mapRef.current?.zoomIn()}
@@ -432,7 +489,7 @@ export function PriceMapView({
                   : AIRLINES[hoveredItem.bestChip.airlineCode]?.nameEn}
               </span>
               <span className="font-medium text-zinc-700 dark:text-zinc-200">
-                {formatChipDate(hoveredItem.bestChip.departDate, locale)} ·{" "}
+                {formatShortDate(hoveredItem.bestChip.departDate, locale)} ·{" "}
                 {hoveredItem.bestChip.days}
                 {isZh ? "日" : "d"}
               </span>

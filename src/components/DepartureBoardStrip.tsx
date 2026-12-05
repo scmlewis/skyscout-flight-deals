@@ -25,7 +25,10 @@ export function DepartureBoardStrip({
 }: DepartureBoardStripProps) {
   const isZh = locale === "zh-HK";
   const airport = AIRPORT_FULL_NAMES[origin];
-  const nextHoliday = PUBLIC_HOLIDAY_PRESETS[0];
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const nextHoliday =
+    PUBLIC_HOLIDAY_PRESETS.find((h) => h.endDate >= todayIso) ??
+    PUBLIC_HOLIDAY_PRESETS[PUBLIC_HOLIDAY_PRESETS.length - 1];
 
   return (
     <div className="rounded-xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-[#111113] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

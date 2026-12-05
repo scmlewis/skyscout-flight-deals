@@ -6,7 +6,8 @@ import { CountryFlag } from "@/components/CountryFlag";
 import { PUBLIC_HOLIDAY_PRESETS } from "@/lib/holidays";
 import { chipEffectivePrice, type EvaluatedDeal } from "@/lib/filterEngine";
 import { formatFullDate } from "@/lib/i18n";
-import type { CurrencyCode, Locale } from "@/types/flight";
+import type { DataSourceMode } from "@/lib/providers/flightProvider";
+import type { CurrencyCode, FareDateChip, Locale } from "@/types/flight";
 import { CalendarDays, ChevronRight } from "lucide-react";
 
 interface LeaveOptimizerViewProps {
@@ -14,7 +15,8 @@ interface LeaveOptimizerViewProps {
   locale: Locale;
   currency: CurrencyCode;
   includeBag20kg: boolean;
-  onSelect: (item: EvaluatedDeal) => void;
+  dataSource?: DataSourceMode;
+  onSelect: (item: EvaluatedDeal, initialChip?: FareDateChip) => void;
 }
 
 export function LeaveOptimizerView({
@@ -22,6 +24,7 @@ export function LeaveOptimizerView({
   locale,
   currency,
   includeBag20kg,
+  dataSource = "demo",
   onSelect,
 }: LeaveOptimizerViewProps) {
   const [maxLeaveDays, setMaxLeaveDays] = useState<number>(4);
@@ -63,9 +66,27 @@ export function LeaveOptimizerView({
     <div className="space-y-5">
       <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">
-            {isZh ? "公眾假期出遊規劃" : "Public Holiday Trip Planner"}
-          </h2>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">
+              {isZh ? "公眾假期出遊規劃" : "Public Holiday Trip Planner"}
+            </h2>
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 text-[11px]">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  dataSource === "demo"
+                    ? "bg-orange-500"
+                    : "bg-blue-600 dark:bg-blue-400"
+                }`}
+              />
+              {dataSource === "demo"
+                ? isZh
+                  ? "示範票價"
+                  : "Demo Fares"
+                : isZh
+                  ? "即時票價"
+                  : "Live Fares"}
+            </span>
+          </div>
           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
             {isZh
               ? "按最多請假天數，篩選各個長假期最具性價比嘅航線。"
@@ -168,7 +189,7 @@ export function LeaveOptimizerView({
                     <button
                       key={`${holiday.id}-${item.deal.id}`}
                       type="button"
-                      onClick={() => onSelect(item)}
+                      onClick={() => onSelect(item, chip)}
                       className="flex items-center justify-between gap-2 p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 hover:border-blue-600/50 text-left transition cursor-pointer group"
                     >
                       <div className="min-w-0">

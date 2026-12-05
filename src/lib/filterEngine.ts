@@ -148,7 +148,10 @@ export function evaluateDeals(deals: RouteDeal[], f: FilterState): EvaluatedDeal
   return results;
 }
 
-export function serializeFiltersToQuery(f: FilterState): string {
+export function serializeFiltersToQuery(
+  f: FilterState,
+  extras?: { view?: string; currency?: string; locale?: string }
+): string {
   const params = new URLSearchParams();
   if (f.origin !== DEFAULT_FILTERS.origin) params.set("from", f.origin);
   if (f.query) params.set("q", f.query);
@@ -164,6 +167,9 @@ export function serializeFiltersToQuery(f: FilterState): string {
   if (f.noRedEye) params.set("nre", "1");
   if (f.stealsOnly) params.set("z", "1");
   if (f.sort !== DEFAULT_FILTERS.sort) params.set("sort", f.sort);
+  if (extras?.view && extras.view !== "grid") params.set("view", extras.view);
+  if (extras?.currency && extras.currency !== "HKD") params.set("cur", extras.currency);
+  if (extras?.locale && extras.locale !== "zh-HK") params.set("lang", extras.locale);
   const str = params.toString();
   return str ? `?${str}` : "";
 }

@@ -22,6 +22,7 @@ import { LeaveOptimizerView } from "@/components/LeaveOptimizerView";
 import type { DataSourceMode } from "@/lib/providers/flightProvider";
 import type {
   CurrencyCode,
+  FareDateChip,
   Locale,
   RegionKey,
   RouteDeal,
@@ -30,6 +31,10 @@ import type {
 import { Briefcase, Check, Search, X } from "lucide-react";
 
 const SAVED_FILTERS_KEY = "skyscout-saved-filters-v1";
+const LOCALE_KEY = "skyscout-locale-v1";
+const CURRENCY_KEY = "skyscout-currency-v1";
+const VALID_CURRENCIES: CurrencyCode[] = ["HKD", "MOP", "TWD", "SGD", "USD", "JPY"];
+const VALID_VIEWS: ViewMode[] = ["grid", "map", "leave"];
 
 export function FlightDealsApp() {
   const router = useRouter();
@@ -38,14 +43,24 @@ export function FlightDealsApp() {
   const [filters, setFilters] = useState<FilterState>(() =>
     parseFiltersFromSearchParams(new URLSearchParams(searchParams.toString()))
   );
-  const [locale, setLocale] = useState<Locale>("zh-HK");
-  const [currency, setCurrency] = useState<CurrencyCode>("HKD");
+  const [locale, setLocale] = useState<Locale>(() => {
+    const lang = searchParams.get("lang");
+    return lang === "en" || lang === "zh-HK" ? lang : "zh-HK";
+  });
+  const [currency, setCurrency] = useState<CurrencyCode>(() => {
+    const cur = searchParams.get("cur") as CurrencyCode | null;
+    return cur && VALID_CURRENCIES.includes(cur) ? cur : "HKD";
+  });
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [selectedDeal, setSelectedDeal] = useState<EvaluatedDeal | null>(null);
+  const [selectedInitialChip, setSelectedInitialChip] = useState<FareDateChip | null>(null);
 
   const [savedPresets, setSavedPresets] = useState<SavedFilterPreset[]>([]);
   const [toast, setToast] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<ViewMode>("grid");
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    const v = searchParams.get("view") as ViewMode | null;
+    return v && VALID_VIEWS.includes(v) ? v : "grid";
+  });
   const [liveDealsOverride, setLiveDealsOverride] = useState<{
     origin: string;
     source: DataSourceMode;
@@ -54,24 +69,43 @@ export function FlightDealsApp() {
 
   const isZh = locale === "zh-HK";
 
-  // Hydrate theme, saved filters, and alerts from localStorage
+  // Hydrate theme, locale, currency, and saved filters from localStorage (URL params take priority)
   useEffect(() => {
     try {
       const isDark = document.documentElement.classList.contains("dark");
       setTheme(isDark ? "dark" : "light");
+
+      if (!searchParams.get("lang")) {
+        const storedLocale = localStorage.getItem(LOCALE_KEY);
+        if (storedLocale === "en" || storedLocale === "zh-HK") {
+          setLocale(storedLocale);
+        }
+      }
+
+      if (!searchParams.get("cur")) {
+        const storedCurrency = localStorage.getItem(CURRENCY_KEY) as CurrencyCode | null;
+        if (storedCurrency && VALID_CURRENCIES.includes(storedCurrency)) {
+          setCurrency(storedCurrency);
+        }
+      }
 
       const rawPresets = localStorage.getItem(SAVED_FILTERS_KEY);
       if (rawPresets) setSavedPresets(JSON.parse(rawPresets));
     } catch {
       // ignore storage errors
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sync filters to URL
+  // Sync filters, viewMode, currency, and locale to URL
   useEffect(() => {
-    const qs = serializeFiltersToQuery(filters);
+    const qs = serializeFiltersToQuery(filters, {
+      view: viewMode,
+      currency,
+      locale,
+    });
     router.replace(`/${qs}`, { scroll: false });
-  }, [filters, router]);
+  }, [filters, viewMode, currency, locale, router]);
 
   // Background check against /api/deals (upgrades to live API automatically when keys are configured)
   useEffect(() => {
@@ -109,6 +143,32 @@ export function FlightDealsApp() {
 
   const resetFilters = () => {
     setFilters({ ...DEFAULT_FILTERS, origin: filters.origin });
+  };
+
+  const handleLocaleToggle = () => {
+    setLocale((prev) => {
+      const next: Locale = prev === "zh-HK" ? "en" : "zh-HK";
+      try {
+        localStorage.setItem(LOCALE_KEY, next);
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const handleCurrencyChange = (next: CurrencyCode) => {
+    setCurrency(next);
+    try {
+      localStorage.setItem(CURRENCY_KEY, next);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSelectDeal = (item: EvaluatedDeal, initialChip?: FareDateChip) => {
+    setSelectedDeal(item);
+    setSelectedInitialChip(initialChip ?? null);
   };
 
   const toggleTheme = () => {
@@ -151,6 +211,19 @@ export function FlightDealsApp() {
     () => evaluateDeals(originDeals, filters),
     [originDeals, filters]
   );
+
+  // In Holidays view, ignore single-holiday/date-window locks so all holiday windows stay populated
+  const leaveEvaluated = useMemo(() => {
+    if (!filters.holidayId && !filters.startDate && !filters.endDate) {
+      return evaluated;
+    }
+    return evaluateDeals(originDeals, {
+      ...filters,
+      holidayId: "",
+      startDate: "",
+      endDate: "",
+    });
+  }, [originDeals, filters, evaluated]);
 
   const activeFilterCount = useMemo(() => {
     let n = 0;
@@ -213,9 +286,9 @@ export function FlightDealsApp() {
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         locale={locale}
-        onLocaleToggle={() => setLocale((l) => (l === "zh-HK" ? "en" : "zh-HK"))}
+        onLocaleToggle={handleLocaleToggle}
         currency={currency}
-        onCurrencyChange={setCurrency}
+        onCurrencyChange={handleCurrencyChange}
         theme={theme}
         onThemeToggle={toggleTheme}
         onShare={handleShare}
@@ -228,7 +301,7 @@ export function FlightDealsApp() {
         onReset={resetFilters}
         locale={locale}
         currency={currency}
-        onCurrencyChange={setCurrency}
+        onCurrencyChange={handleCurrencyChange}
         regionCounts={regionCounts}
         activeFilterCount={activeFilterCount}
         onSavePreset={handleSavePreset}
@@ -297,19 +370,22 @@ export function FlightDealsApp() {
           <PriceMapView
             origin={filters.origin}
             items={evaluated}
+            selectedRegions={filters.regions}
+            dataSource={dataSource}
             locale={locale}
             currency={currency}
             includeBag20kg={filters.includeBag20kg}
             theme={theme}
-            onSelect={setSelectedDeal}
+            onSelect={handleSelectDeal}
           />
         ) : viewMode === "leave" ? (
           <LeaveOptimizerView
-            items={evaluated}
+            items={leaveEvaluated}
             locale={locale}
             currency={currency}
             includeBag20kg={filters.includeBag20kg}
-            onSelect={setSelectedDeal}
+            dataSource={dataSource}
+            onSelect={handleSelectDeal}
           />
         ) : (
           <>
@@ -334,7 +410,7 @@ export function FlightDealsApp() {
                 locale={locale}
                 currency={currency}
                 includeBag20kg={filters.includeBag20kg}
-                onSelect={setSelectedDeal}
+                onSelect={handleSelectDeal}
               />
             )}
 
@@ -376,8 +452,8 @@ export function FlightDealsApp() {
                 </div>
                 <span className="text-xs text-zinc-400 dark:text-zinc-500">
                   {isZh
-                    ? "點擊航線查看 90 日走勢 · 點擊日期前往 Google Flights"
-                    : "Click route for 90d trend · Click date for Google Flights"}
+                    ? "點擊航線查看 90 日走勢 · 點擊日期預選出發日及格價"
+                    : "Click route for 90d trend · Click date to inspect & book"}
                 </span>
               </div>
 
@@ -408,7 +484,7 @@ export function FlightDealsApp() {
                       locale={locale}
                       currency={currency}
                       includeBag20kg={filters.includeBag20kg}
-                      onSelect={setSelectedDeal}
+                      onSelect={handleSelectDeal}
                     />
                   ))}
                 </div>
@@ -430,10 +506,15 @@ export function FlightDealsApp() {
       {/* Slide-Over Destination Detail Drawer */}
       <DetailDrawer
         item={selectedDeal}
-        onClose={() => setSelectedDeal(null)}
+        initialChip={selectedInitialChip}
+        onClose={() => {
+          setSelectedDeal(null);
+          setSelectedInitialChip(null);
+        }}
         locale={locale}
         currency={currency}
         includeBag20kg={filters.includeBag20kg}
+        dataSource={dataSource}
       />
 
       {/* Toast Notification */}

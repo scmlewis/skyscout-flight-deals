@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CURRENCIES } from "@/data/airlines";
+import { CURRENCIES, formatPrice } from "@/data/airlines";
 import { PUBLIC_HOLIDAY_PRESETS } from "@/lib/holidays";
 import { REGION_LABELS, SORT_LABELS } from "@/lib/i18n";
 import type { DurationBucket, FilterState } from "@/lib/filterEngine";
@@ -14,6 +14,7 @@ import {
   RotateCcw,
   SlidersHorizontal,
   TrendingDown,
+  X,
 } from "lucide-react";
 
 interface FilterBarProps {
@@ -62,8 +63,18 @@ export function FilterBar({
         setMoreOpen(false);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setHolidayOpen(false);
+        setMoreOpen(false);
+      }
+    };
     document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, []);
 
   const toggleRegion = (r: RegionKey) => {
@@ -220,28 +231,47 @@ export function FilterBar({
             </button>
 
             {holidayOpen && (
-              <div className="fixed inset-x-4 top-20 sm:absolute sm:inset-auto sm:right-0 sm:mt-2 sm:w-64 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-1.5 shadow-2xl z-50 space-y-0.5">
-                {PUBLIC_HOLIDAY_PRESETS.map((h) => {
-                  const active = filters.holidayId === h.id;
-                  return (
+              <>
+                <div
+                  className="fixed inset-0 bg-zinc-950/50 backdrop-blur-[1px] z-40 sm:hidden"
+                  onClick={() => setHolidayOpen(false)}
+                />
+                <div className="fixed inset-x-0 bottom-0 rounded-t-2xl sm:absolute sm:inset-auto sm:right-0 sm:mt-2 sm:w-64 sm:rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-3 pb-6 sm:p-1.5 shadow-2xl z-50 space-y-1 sm:space-y-0.5">
+                  <div className="flex items-center justify-between px-2 pb-2 border-b border-zinc-100 dark:border-zinc-800 sm:hidden">
+                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      {isZh ? "選擇公眾假期" : "Select Public Holiday"}
+                    </span>
                     <button
-                      key={h.id}
                       type="button"
-                      onClick={() => applyHoliday(h.id)}
-                      className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-2 rounded-lg text-left text-xs transition cursor-pointer ${
-                        active
-                          ? "bg-blue-600/10 text-blue-700 dark:text-blue-400 font-medium"
-                          : "hover:bg-zinc-100 dark:hover:bg-zinc-800/80 text-zinc-700 dark:text-zinc-200"
-                      }`}
+                      onClick={() => setHolidayOpen(false)}
+                      className="p-1 rounded-lg text-zinc-400 hover:text-zinc-600 cursor-pointer"
+                      aria-label={isZh ? "關閉" : "Close"}
                     >
-                      <span>{isZh ? h.labelZh : h.labelEn}</span>
-                      <span className="text-[11px] text-zinc-400 tabular-nums">
-                        {isZh ? h.tipZh : h.tipEn}
-                      </span>
+                      <X className="h-4 w-4" />
                     </button>
-                  );
-                })}
-              </div>
+                  </div>
+                  {PUBLIC_HOLIDAY_PRESETS.map((h) => {
+                    const active = filters.holidayId === h.id;
+                    return (
+                      <button
+                        key={h.id}
+                        type="button"
+                        onClick={() => applyHoliday(h.id)}
+                        className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-2 rounded-lg text-left text-xs transition cursor-pointer ${
+                          active
+                            ? "bg-blue-600/10 text-blue-700 dark:text-blue-400 font-medium"
+                            : "hover:bg-zinc-100 dark:hover:bg-zinc-800/80 text-zinc-700 dark:text-zinc-200"
+                        }`}
+                      >
+                        <span>{isZh ? h.labelZh : h.labelEn}</span>
+                        <span className="text-[11px] text-zinc-400 tabular-nums">
+                          {isZh ? h.tipZh : h.tipEn}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
             )}
           </div>
 
@@ -269,7 +299,25 @@ export function FilterBar({
             </button>
 
             {moreOpen && (
-              <div className="fixed inset-x-4 top-20 max-h-[75dvh] overflow-y-auto sm:absolute sm:inset-auto sm:right-0 sm:mt-2 sm:w-80 sm:max-h-none rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-4 shadow-2xl z-50 space-y-4">
+              <>
+                <div
+                  className="fixed inset-0 bg-zinc-950/50 backdrop-blur-[1px] z-40 sm:hidden"
+                  onClick={() => setMoreOpen(false)}
+                />
+                <div className="fixed inset-x-0 bottom-0 max-h-[82dvh] overflow-y-auto rounded-t-2xl sm:absolute sm:inset-auto sm:right-0 sm:mt-2 sm:w-80 sm:max-h-none sm:rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-4 pb-7 sm:pb-4 shadow-2xl z-50 space-y-4">
+                  <div className="flex items-center justify-between pb-2 border-b border-zinc-100 dark:border-zinc-800 sm:hidden">
+                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      {isZh ? "更多篩選條件" : "More Filters"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setMoreOpen(false)}
+                      className="p-1 rounded-lg text-zinc-400 hover:text-zinc-600 cursor-pointer"
+                      aria-label={isZh ? "關閉" : "Close"}
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
                 {/* Mobile Currency Selector (hidden on sm+ since it's in HeaderBar) */}
                 <div className="space-y-1.5 sm:hidden">
                   <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
@@ -348,7 +396,9 @@ export function FilterBar({
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                    <span>{isZh ? "預算上限 (HKD)" : "Max Budget (HKD)"}</span>
+                    <span>
+                      {isZh ? `預算上限 (${currency})` : `Max Budget (${currency})`}
+                    </span>
                     {filters.maxBudgetHkd !== null && (
                       <button
                         type="button"
@@ -375,7 +425,7 @@ export function FilterBar({
                             : "bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300"
                         }`}
                       >
-                        ≤${b.toLocaleString()}
+                        ≤{formatPrice(b, currency)}
                       </button>
                     ))}
                   </div>
@@ -433,15 +483,16 @@ export function FilterBar({
                       placeholder={isZh ? "儲存篩選組合…" : "Save preset name…"}
                       className="flex-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
                     />
-                    <button
-                      type="submit"
-                      className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium cursor-pointer"
-                    >
-                      {isZh ? "儲存" : "Save"}
-                    </button>
-                  </form>
-                )}
-              </div>
+                      <button
+                        type="submit"
+                        className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium cursor-pointer"
+                      >
+                        {isZh ? "儲存" : "Save"}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </>
             )}
           </div>
 

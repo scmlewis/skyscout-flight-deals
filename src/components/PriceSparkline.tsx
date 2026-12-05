@@ -93,8 +93,27 @@ export function PriceSparkline({
 
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="w-full h-32 overflow-visible"
+        className="w-full h-32 overflow-visible touch-none select-none cursor-crosshair"
         onMouseLeave={() => setHoverIdx(null)}
+        onPointerLeave={() => setHoverIdx(null)}
+        onPointerDown={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          const relX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * width;
+          const idx = Math.round(
+            ((relX - padX) / Math.max(1, width - padX * 2)) * (points.length - 1)
+          );
+          setHoverIdx(Math.max(0, Math.min(points.length - 1, idx)));
+        }}
+        onPointerMove={(e) => {
+          if (e.pointerType === "touch" || e.buttons > 0 || e.pointerType === "mouse") {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const relX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * width;
+            const idx = Math.round(
+              ((relX - padX) / Math.max(1, width - padX * 2)) * (points.length - 1)
+            );
+            setHoverIdx(Math.max(0, Math.min(points.length - 1, idx)));
+          }
+        }}
       >
         <defs>
           <linearGradient id="cobaltAreaGrad" x1="0" y1="0" x2="0" y2="1">
