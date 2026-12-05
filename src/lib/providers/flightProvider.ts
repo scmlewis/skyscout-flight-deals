@@ -1,5 +1,7 @@
 import { AIRLINES } from "@/data/airlines";
 import { getDealsForOrigin } from "@/data/deals";
+import hkgSnapshot from "@/data/snapshots/HKG.json";
+import szxSnapshot from "@/data/snapshots/SZX.json";
 import { matchHolidayTag } from "@/lib/holidays";
 import type {
   FareDateChip,
@@ -10,6 +12,24 @@ import type {
 } from "@/types/flight";
 
 export type DataSourceMode = "hybrid" | "serpapi" | "travelpayouts" | "demo";
+
+const SNAPSHOT_MAX_AGE_MS = 36 * 60 * 60 * 1000; // 36 hours
+const STATIC_SNAPSHOTS: Record<OriginCode, DealsFetchResult> = {
+  HKG: hkgSnapshot as unknown as DealsFetchResult,
+  SZX: szxSnapshot as unknown as DealsFetchResult,
+};
+
+function readFreshSnapshot(origin: OriginCode): DealsFetchResult | null {
+  try {
+    const parsed = STATIC_SNAPSHOTS[origin];
+    if (!parsed || !Array.isArray(parsed.deals) || parsed.deals.length === 0) return null;
+    const ageMs = Date.now() - new Date(parsed.fetchedAt).getTime();
+    if (!Number.isFinite(ageMs) || ageMs > SNAPSHOT_MAX_AGE_MS) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
 
 const ORIGIN_GL_MAP: Record<OriginCode, string> = {
   HKG: "hk",
@@ -395,11 +415,16 @@ function mergeSerpAndTravelpayouts(
 }
 
 // ---------------------------------------------------------------------------
-// Unified Provider Entrypoint (Hybrid > SerpApi > Travelpayouts > Demo)
+// Unified Provider Entrypoint (Fresh Daily Snapshot > Hybrid > SerpApi > Travelpayouts > Demo)
 // ---------------------------------------------------------------------------
 export async function fetchDealsWithFallback(
   origin: OriginCode
 ): Promise<DealsFetchResult> {
+  const snapshot = readFreshSnapshot(origin);
+  if (snapshot) {
+    return snapshot;
+  }
+
   const serpKey = process.env.SERPAPI_KEY;
   const tpToken = process.env.TRAVELPAYOUTS_TOKEN;
 
