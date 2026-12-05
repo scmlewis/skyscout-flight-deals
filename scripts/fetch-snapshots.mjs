@@ -267,7 +267,7 @@ async function fetchTravelpayoutsForOrigin(origin) {
   return rows;
 }
 
-function makeChip({ departDate, returnDate, price, airlineCode, airlineName, stops, flightMinutes, medianHkd }) {
+function makeChip({ departDate, returnDate, price, airlineCode, airlineName, stops, flightMinutes, medianHkd, source }) {
   const code = (airlineCode || "CX").toUpperCase();
   const bagFee20kgHkd = LCC_BAG_FEES[code] ?? 0;
   const carrierType = bagFee20kgHkd > 0 ? "LCC" : "FSC";
@@ -285,6 +285,7 @@ function makeChip({ departDate, returnDate, price, airlineCode, airlineName, sto
     isRedEye: false,
     tier: classifyTier(price, medianHkd),
     holidayTag: matchHolidayTag(departDate, returnDate),
+    ...(source ? { source } : {}),
   };
 }
 
@@ -378,6 +379,7 @@ async function main() {
         stops: r.transfers ?? 0,
         flightMinutes: r.duration_to || meta.mins,
         medianHkd: meta.medianHkd,
+        source: "ota",
       });
       upsertChip(destCode, meta, chip);
     }
@@ -410,6 +412,7 @@ async function main() {
         stops: row.number_of_stops ?? 0,
         flightMinutes: row.flight_duration || meta.mins,
         medianHkd: meta.medianHkd,
+        source: "google",
       });
 
       upsertChip(destCode, meta, chip);

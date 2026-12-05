@@ -236,9 +236,21 @@ export function DetailDrawer({
           <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 p-4 space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="text-[11px] font-medium text-blue-600 dark:text-blue-400">
-                  {isZh ? "已選出發日期" : "Selected Dates"}
-                </p>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <p className="text-[11px] font-medium text-blue-600 dark:text-blue-400">
+                    {isZh ? "已選出發日期" : "Selected Dates"}
+                  </p>
+                  {activeChip.source === "google" && (
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-blue-600/12 text-blue-700 dark:text-blue-300 text-[10px] font-semibold">
+                      Google Flights
+                    </span>
+                  )}
+                  {activeChip.source === "ota" && (
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 text-[10px] font-medium">
+                      {isZh ? "OTA 參考價" : "OTA Fare"}
+                    </span>
+                  )}
+                </div>
                 <p className="mt-0.5 text-sm font-semibold text-zinc-950 dark:text-white">
                   {formatFullDate(activeChip.departDate, locale)} →{" "}
                   {formatFullDate(activeChip.returnDate, locale)}{" "}
@@ -326,6 +338,19 @@ export function DetailDrawer({
                             {formatPrice(chipEffectivePrice(c, includeBag20kg), currency)}
                           </span>
                           <span className="opacity-70">{c.days}{isZh ? "日" : "d"}</span>
+                          {c.source && (
+                            <span
+                              className={`px-1 rounded text-[9px] font-semibold leading-tight ${
+                                selected
+                                  ? "bg-white/20 text-white"
+                                  : c.source === "google"
+                                    ? "bg-blue-600/15 text-blue-700 dark:text-blue-300"
+                                    : "bg-zinc-200/80 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400"
+                              }`}
+                            >
+                              {c.source === "google" ? "Google" : "OTA"}
+                            </span>
+                          )}
                         </button>
                       );
                     })}

@@ -167,6 +167,7 @@ async function fetchFromSerpApi(
         isRedEye: false,
         tier: classifyTier(row.flight_price, median90dHkd),
         holidayTag: matchHolidayTag(row.start_date, row.end_date),
+        source: "google",
       };
 
       const existing = dealByDest.get(destCode);
@@ -329,6 +330,7 @@ async function fetchFromTravelpayouts(
           isRedEye: false,
           tier: classifyTier(r.price, deal.median90dHkd),
           holidayTag: matchHolidayTag(departDate, returnDate),
+          source: "ota",
         };
         const key = `${departDate}-${returnDate}`;
         const prev = chipByKey.get(key);

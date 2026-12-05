@@ -48,6 +48,7 @@ export interface FareDateChip {
   isRedEye: boolean;
   tier: PriceTier;
   holidayTag?: string; // e.g. "christmas", "cny", "easter", "ching_ming", "labour_day"
+  source?: "google" | "ota";
 }
 
 export interface PriceHistoryPoint {
