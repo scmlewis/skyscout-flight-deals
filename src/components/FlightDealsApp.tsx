@@ -202,7 +202,7 @@ export function FlightDealsApp() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col overflow-x-clip">
       {/* Row 1: Compact Sticky Header */}
       <HeaderBar
         origin={filters.origin}
