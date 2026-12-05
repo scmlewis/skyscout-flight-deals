@@ -13,7 +13,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json(result, {
     headers: {
-      "Cache-Control": "public, s-maxage=21600, stale-while-revalidate=43200",
+      "Cache-Control": "public, s-maxage=43200, stale-while-revalidate=86400",
     },
   });
 }

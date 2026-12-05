@@ -304,6 +304,7 @@ export function FlightDealsApp() {
         onCurrencyChange={handleCurrencyChange}
         regionCounts={regionCounts}
         activeFilterCount={activeFilterCount}
+        dataSource={dataSource}
         onSavePreset={handleSavePreset}
       />
 

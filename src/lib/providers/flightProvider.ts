@@ -48,10 +48,13 @@ function classifyTier(priceHkd: number, medianHkd: number): PriceTier {
   return "standard";
 }
 
-async function fetchFromSerpApi(
+const SERPAPI_DURATIONS = ["1", "2", "3"] as const; // 1=weekend(3-4d), 2=1 week(5-8d), 3=2 weeks(9d+)
+
+async function fetchSerpApiBucket(
   origin: OriginCode,
-  apiKey: string
-): Promise<RouteDeal[] | null> {
+  apiKey: string,
+  travelDuration: (typeof SERPAPI_DURATIONS)[number]
+): Promise<SerpExploreDestination[]> {
   try {
     const url = new URL("https://serpapi.com/search.json");
     url.searchParams.set("engine", "google_travel_explore");
@@ -60,22 +63,37 @@ async function fetchFromSerpApi(
     url.searchParams.set("hl", "zh-tw");
     url.searchParams.set("gl", ORIGIN_GL_MAP[origin] ?? "hk");
     url.searchParams.set("type", "1"); // Round trip
+    url.searchParams.set("travel_duration", travelDuration);
     url.searchParams.set("api_key", apiKey);
 
-    const res = await fetch(url.toString(), { next: { revalidate: 21600 } });
-    if (!res.ok) return null;
+    const res = await fetch(url.toString(), { next: { revalidate: 86400 } });
+    if (!res.ok) return [];
 
     const json = (await res.json()) as {
       destinations?: SerpExploreDestination[];
     };
-    const rows = json.destinations ?? [];
+    return json.destinations ?? [];
+  } catch {
+    return [];
+  }
+}
+
+async function fetchFromSerpApi(
+  origin: OriginCode,
+  apiKey: string
+): Promise<RouteDeal[] | null> {
+  try {
+    const buckets = await Promise.all(
+      SERPAPI_DURATIONS.map((dur) => fetchSerpApiBucket(origin, apiKey, dur))
+    );
+    const rows = buckets.flat();
     if (rows.length === 0) return null;
 
     const referenceByCode = new Map(
       getDealsForOrigin(origin).map((d) => [d.destination, d])
     );
 
-    const liveDeals: RouteDeal[] = [];
+    const dealByDest = new Map<string, RouteDeal>();
 
     for (const row of rows) {
       const destCode = row.destination_airport?.code?.toUpperCase();
@@ -109,10 +127,34 @@ async function fetchFromSerpApi(
         holidayTag: matchHolidayTag(row.start_date, row.end_date),
       };
 
+      const existing = dealByDest.get(destCode);
+      if (existing) {
+        const key = `${chip.departDate}-${chip.returnDate}`;
+        const dupIdx = existing.chips.findIndex(
+          (c) => `${c.departDate}-${c.returnDate}` === key
+        );
+        if (dupIdx === -1) {
+          existing.chips.push(chip);
+        } else if (chip.basePriceHkd < existing.chips[dupIdx].basePriceHkd) {
+          existing.chips[dupIdx] = chip;
+        }
+        existing.chips.sort((a, b) => a.departDate.localeCompare(b.departDate));
+        existing.historicLowHkd = Math.min(existing.historicLowHkd, chip.basePriceHkd);
+        existing.bestFlightMinutes = Math.min(existing.bestFlightMinutes, chip.flightMinutes);
+        existing.hasDirect = existing.hasDirect || stops === 0;
+        if (carrierType === "LCC" && !existing.cheapestLccCode) {
+          existing.cheapestLccCode = chip.airlineCode;
+        }
+        if (carrierType === "FSC" && !existing.cheapestFscCode) {
+          existing.cheapestFscCode = chip.airlineCode;
+        }
+        continue;
+      }
+
       const lng = row.gps_coordinates?.longitude ?? ref?.coords[0] ?? 120;
       const lat = row.gps_coordinates?.latitude ?? ref?.coords[1] ?? 25;
 
-      liveDeals.push({
+      dealByDest.set(destCode, {
         id: `${origin}-${destCode}`,
         origin,
         destination: destCode,
@@ -141,6 +183,7 @@ async function fetchFromSerpApi(
       });
     }
 
+    const liveDeals = Array.from(dealByDest.values());
     return liveDeals.length > 0 ? liveDeals : null;
   } catch {
     return null;

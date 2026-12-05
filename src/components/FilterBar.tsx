@@ -5,6 +5,7 @@ import { CURRENCIES, formatPrice } from "@/data/airlines";
 import { PUBLIC_HOLIDAY_PRESETS } from "@/lib/holidays";
 import { REGION_LABELS, SORT_LABELS } from "@/lib/i18n";
 import type { DurationBucket, FilterState } from "@/lib/filterEngine";
+import type { DataSourceMode } from "@/lib/providers/flightProvider";
 import type { CurrencyCode, Locale, RegionKey, SortOption } from "@/types/flight";
 import {
   Briefcase,
@@ -26,6 +27,7 @@ interface FilterBarProps {
   onCurrencyChange: (c: CurrencyCode) => void;
   regionCounts: Record<RegionKey, number>;
   activeFilterCount: number;
+  dataSource?: DataSourceMode;
   onSavePreset: (name: string) => void;
 }
 
@@ -47,6 +49,7 @@ export function FilterBar({
   onCurrencyChange,
   regionCounts,
   activeFilterCount,
+  dataSource = "demo",
   onSavePreset,
 }: FilterBarProps) {
   const [holidayOpen, setHolidayOpen] = useState(false);
@@ -454,14 +457,30 @@ export function FilterBar({
                     />
                   </div>
 
-                  <label className="flex items-center gap-2 pt-1 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
+                  <label
+                    className={`flex items-start gap-2 pt-1 text-xs ${
+                      dataSource === "demo"
+                        ? "text-zinc-700 dark:text-zinc-300 cursor-pointer"
+                        : "text-zinc-400 dark:text-zinc-500 cursor-not-allowed"
+                    }`}
+                  >
                     <input
                       type="checkbox"
-                      checked={filters.noRedEye}
+                      disabled={dataSource !== "demo"}
+                      checked={dataSource === "demo" ? filters.noRedEye : false}
                       onChange={(e) => onChange({ noRedEye: e.target.checked })}
-                      className="rounded border-zinc-300 text-blue-600 focus:ring-blue-600"
+                      className="mt-0.5 rounded border-zinc-300 text-blue-600 focus:ring-blue-600 disabled:opacity-50"
                     />
-                    <span>{isZh ? "避開紅眼航班" : "Exclude red-eye flights"}</span>
+                    <span className="leading-snug">
+                      {isZh ? "避開紅眼航班" : "Exclude red-eye flights"}
+                      {dataSource !== "demo" && (
+                        <span className="block text-[10px] text-zinc-400 dark:text-zinc-500">
+                          {isZh
+                            ? "即時探索 API 暫未提供起飛時間"
+                            : "Departure clock times unavailable in live explore"}
+                        </span>
+                      )}
+                    </span>
                   </label>
                 </div>
 
