@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { fetchDealsWithFallback } from "@/lib/providers/flightProvider";
 import type { OriginCode } from "@/types/flight";
 
-const HUBS: OriginCode[] = ["HKG", "MFM", "SZX", "CAN", "TPE", "SIN"];
+const HUBS: OriginCode[] = ["HKG", "SZX"];
 
 export async function GET(request: Request) {
   const cronSecret = process.env.CRON_SECRET;

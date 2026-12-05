@@ -7,27 +7,12 @@ export interface BookingProviderLink {
   url: string;
 }
 
-function getRegionalHosts(origin: OriginCode) {
-  switch (origin) {
-    case "TPE":
-      return {
-        skyscanner: "www.skyscanner.com.tw",
-        trip: "tw.trip.com",
-        kayak: "www.tw.kayak.com",
-      };
-    case "SIN":
-      return {
-        skyscanner: "www.skyscanner.com.sg",
-        trip: "sg.trip.com",
-        kayak: "www.kayak.sg",
-      };
-    default:
-      return {
-        skyscanner: "www.skyscanner.com.hk",
-        trip: "hk.trip.com",
-        kayak: "www.kayak.com.hk",
-      };
-  }
+function getRegionalHosts(_origin: OriginCode) {
+  return {
+    skyscanner: "www.skyscanner.com.hk",
+    trip: "hk.trip.com",
+    kayak: "www.kayak.com.hk",
+  };
 }
 
 /**

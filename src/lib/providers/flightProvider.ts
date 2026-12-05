@@ -7,11 +7,7 @@ export type DataSourceMode = "hybrid" | "serpapi" | "travelpayouts" | "demo";
 
 const ORIGIN_GL_MAP: Record<OriginCode, string> = {
   HKG: "hk",
-  MFM: "mo",
   SZX: "hk",
-  CAN: "hk",
-  TPE: "tw",
-  SIN: "sg",
 };
 
 export interface DealsFetchResult {

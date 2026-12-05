@@ -288,35 +288,11 @@ const ORIGIN_CONFIG: Record<
     preferredLcc: ["UO", "HB"],
     preferredFsc: ["CX", "HX"],
   },
-  MFM: {
-    priceFactor: 0.93,
-    destinations: ["NRT", "KIX", "FUK", "BKK", "DAD", "SIN", "KUL", "TPE", "KHH", "ICN", "MNL", "CNX", "DPS", "SYD"],
-    preferredLcc: ["AK", "TR"],
-    preferredFsc: ["NX", "BR"],
-  },
   SZX: {
     priceFactor: 0.89,
     destinations: ["NRT", "KIX", "BKK", "SIN", "KUL", "ICN", "TPE", "LHR", "FCO", "CDG", "SYD", "MEL", "DXB", "DAD"],
     preferredLcc: ["AK", "VJ"],
     preferredFsc: ["ZH", "CZ"],
-  },
-  CAN: {
-    priceFactor: 0.87,
-    destinations: ["NRT", "KIX", "BKK", "SIN", "KUL", "LHR", "CDG", "AMS", "FRA", "SYD", "MEL", "YVR", "DXB", "AKL"],
-    preferredLcc: ["AK", "TR"],
-    preferredFsc: ["CZ"],
-  },
-  TPE: {
-    priceFactor: 0.96,
-    destinations: ["NRT", "KIX", "FUK", "CTS", "OKA", "ICN", "PUS", "BKK", "DAD", "SIN", "LHR", "SFO", "YVR", "SYD"],
-    preferredLcc: ["MM", "TR", "AK"],
-    preferredFsc: ["BR", "CI", "NH", "JL"],
-  },
-  SIN: {
-    priceFactor: 1.02,
-    destinations: ["NRT", "KIX", "ICN", "TPE", "BKK", "DAD", "DPS", "PEN", "LHR", "CDG", "SYD", "MEL", "DXB", "MLE"],
-    preferredLcc: ["TR", "AK"],
-    preferredFsc: ["SQ", "QF", "BA"],
   },
 };
 
@@ -325,11 +301,7 @@ const BASE_ANCHOR_DATE = "2026-12-08";
 // Real origin coordinates for accurate great-circle flight duration calculation
 const ORIGIN_COORDS: Record<OriginCode, [number, number]> = {
   HKG: [113.91, 22.31],
-  MFM: [113.59, 22.15],
   SZX: [113.81, 22.64],
-  CAN: [113.30, 23.39],
-  TPE: [121.23, 25.08],
-  SIN: [103.99, 1.36],
 };
 
 // Connecting-only carriers for specific hubs (e.g. EK connects via DXB, QR via DOH)

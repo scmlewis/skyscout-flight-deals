@@ -31,11 +31,7 @@ interface PriceMapViewProps {
 // [lat, lng] for Leaflet
 const ORIGIN_LATLNG: Record<OriginCode, [number, number]> = {
   HKG: [22.31, 113.91],
-  MFM: [22.15, 113.59],
   SZX: [22.64, 113.81],
-  CAN: [23.39, 113.30],
-  TPE: [25.08, 121.23],
-  SIN: [1.36, 103.99],
 };
 
 type MapFocus = "apac" | "japan" | "sea" | "europe" | "oceania" | "americas" | "world";

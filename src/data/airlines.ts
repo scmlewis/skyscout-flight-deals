@@ -74,11 +74,7 @@ export interface OriginMeta {
 
 export const ORIGINS: OriginMeta[] = [
   { code: "HKG", cityZh: "香港", cityEn: "Hong Kong", group: "gba", flag: "🇭🇰" },
-  { code: "MFM", cityZh: "澳門", cityEn: "Macau", group: "gba", flag: "🇲🇴" },
   { code: "SZX", cityZh: "深圳", cityEn: "Shenzhen", group: "gba", flag: "🇨🇳" },
-  { code: "CAN", cityZh: "廣州", cityEn: "Guangzhou", group: "gba", flag: "🇨🇳" },
-  { code: "TPE", cityZh: "台北", cityEn: "Taipei", group: "apac", flag: "🇹🇼" },
-  { code: "SIN", cityZh: "新加坡", cityEn: "Singapore", group: "apac", flag: "🇸🇬" },
 ];
 
 export const CURRENCIES: Record<

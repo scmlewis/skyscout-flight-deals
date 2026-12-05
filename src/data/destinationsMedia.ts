@@ -10,35 +10,11 @@ export const AIRPORT_FULL_NAMES: Record<
     terminalHintZh: "赤鱲角 · T1",
     terminalHintEn: "Chek Lap Kok · T1",
   },
-  MFM: {
-    zh: "澳門國際機場",
-    en: "Macau Intl Airport",
-    terminalHintZh: "氹仔",
-    terminalHintEn: "Taipa",
-  },
   SZX: {
     zh: "深圳寶安國際機場",
     en: "Shenzhen Bao'an Intl",
     terminalHintZh: "T3 航站樓",
     terminalHintEn: "Terminal 3",
-  },
-  CAN: {
-    zh: "廣州白雲國際機場",
-    en: "Guangzhou Baiyun Intl",
-    terminalHintZh: "T1 / T2",
-    terminalHintEn: "T1 / T2",
-  },
-  TPE: {
-    zh: "台北桃園國際機場",
-    en: "Taipei Taoyuan Intl",
-    terminalHintZh: "第一 / 二航廈",
-    terminalHintEn: "T1 / T2",
-  },
-  SIN: {
-    zh: "新加坡樟宜機場",
-    en: "Singapore Changi Airport",
-    terminalHintZh: "T1 – T4",
-    terminalHintEn: "T1 – T4",
   },
 };
 

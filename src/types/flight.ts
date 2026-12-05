@@ -1,4 +1,4 @@
-export type OriginCode = "HKG" | "MFM" | "SZX" | "CAN" | "TPE" | "SIN";
+export type OriginCode = "HKG" | "SZX";
 
 export type RegionKey =
   | "japan"

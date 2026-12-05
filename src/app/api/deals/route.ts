@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { fetchDealsWithFallback } from "@/lib/providers/flightProvider";
 import type { OriginCode } from "@/types/flight";
 
-const VALID_ORIGINS: OriginCode[] = ["HKG", "MFM", "SZX", "CAN", "TPE", "SIN"];
+const VALID_ORIGINS: OriginCode[] = ["HKG", "SZX"];
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);

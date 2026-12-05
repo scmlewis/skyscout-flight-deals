@@ -176,7 +176,7 @@ export function serializeFiltersToQuery(
 
 export function parseFiltersFromSearchParams(sp: URLSearchParams): FilterState {
   const originParam = sp.get("from") as OriginCode | null;
-  const validOrigins: OriginCode[] = ["HKG", "MFM", "SZX", "CAN", "TPE", "SIN"];
+  const validOrigins: OriginCode[] = ["HKG", "SZX"];
   const origin: OriginCode =
     originParam && validOrigins.includes(originParam) ? originParam : "HKG";
 
