@@ -39,7 +39,7 @@ export function buildBookingLinks(
       id: "google",
       label: "Google Flights",
       badge: "Recommended",
-      url: `https://www.google.com/travel/flights?q=${encodeURIComponent(googleQuery)}&curr=${currency}`,
+      url: `https://www.google.com/travel/flights?q=${encodeURIComponent(googleQuery)}&curr=${currency}&gl=hk&hl=zh-TW`,
     },
     {
       id: "skyscanner",

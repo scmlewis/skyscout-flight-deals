@@ -157,6 +157,12 @@ export function DealCard({
                     <Briefcase className="h-2.5 w-2.5" />
                     20kg
                   </span>
+                ) : bestChip.source === "google" ? (
+                  <span className="text-blue-600 dark:text-blue-400 font-medium">
+                    Google
+                  </span>
+                ) : bestChip.source === "ota" ? (
+                  <span>OTA</span>
                 ) : isZh ? (
                   "來回"
                 ) : (

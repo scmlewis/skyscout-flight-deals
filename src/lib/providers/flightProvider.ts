@@ -13,7 +13,7 @@ import type {
 
 export type DataSourceMode = "hybrid" | "serpapi" | "travelpayouts" | "demo";
 
-const SNAPSHOT_MAX_AGE_MS = 36 * 60 * 60 * 1000; // 36 hours
+const SNAPSHOT_MAX_AGE_MS = 26 * 60 * 60 * 1000; // 26 hours (daily cron + 2h buffer)
 const STATIC_SNAPSHOTS: Record<OriginCode, DealsFetchResult> = {
   HKG: hkgSnapshot as unknown as DealsFetchResult,
   SZX: szxSnapshot as unknown as DealsFetchResult,

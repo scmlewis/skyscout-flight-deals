@@ -40,6 +40,23 @@ const SERPAPI_KEY = process.env.SERPAPI_KEY || "";
 const TRAVELPAYOUTS_TOKEN = process.env.TRAVELPAYOUTS_TOKEN || "";
 const HUBS = ["HKG", "SZX"];
 const SERPAPI_DURATIONS = ["1", "2", "3"]; // weekend, 1 week, 2 weeks
+const SERPAPI_MONTH_SWEEP_COUNT = Number(process.env.SERPAPI_MONTH_SWEEP || "5"); // next 5 upcoming months
+
+function getUpcomingMonthNumbers(count = 5) {
+  const now = new Date();
+  const months = [];
+  for (let i = 0; i < count; i++) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + i, 1));
+    months.push(String(d.getUTCMonth() + 1)); // SerpApi google_travel_explore uses 1..12
+  }
+  return months;
+}
+
+function getMinDepartIso(leadDays = 2) {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + leadDays);
+  return d.toISOString().slice(0, 10);
+}
 
 const LCC_BAG_FEES = {
   UO: 580, HB: 520, MM: 560, TR: 540, AK: 480, "7C": 520, VJ: 460, "5J": 450,
@@ -179,27 +196,33 @@ async function runPool(items, concurrency, fn) {
 async function fetchSerpApi(origin) {
   if (!SERPAPI_KEY) return [];
   const rows = [];
-  await Promise.all(
-    SERPAPI_DURATIONS.map(async (dur) => {
-      try {
-        const url = new URL("https://serpapi.com/search.json");
-        url.searchParams.set("engine", "google_travel_explore");
-        url.searchParams.set("departure_id", origin);
-        url.searchParams.set("currency", "HKD");
-        url.searchParams.set("hl", "zh-tw");
-        url.searchParams.set("gl", "hk");
-        url.searchParams.set("type", "1");
-        url.searchParams.set("travel_duration", dur);
-        url.searchParams.set("api_key", SERPAPI_KEY);
-        const res = await fetch(url);
-        if (!res.ok) return;
-        const json = await res.json();
-        if (Array.isArray(json.destinations)) rows.push(...json.destinations);
-      } catch (err) {
-        console.warn(`[serpapi] ${origin} dur=${dur} failed:`, err.message);
-      }
-    })
-  );
+  const monthNumbers = getUpcomingMonthNumbers(SERPAPI_MONTH_SWEEP_COUNT);
+  // Query 3 duration buckets (any month) + next N individual months (1-week default) for broad Google Flights coverage
+  const queries = [
+    ...SERPAPI_DURATIONS.map((dur) => ({ dur, month: null })),
+    ...monthNumbers.map((month) => ({ dur: "2", month })),
+  ];
+
+  await runPool(queries, 4, async ({ dur, month }) => {
+    try {
+      const url = new URL("https://serpapi.com/search.json");
+      url.searchParams.set("engine", "google_travel_explore");
+      url.searchParams.set("departure_id", origin);
+      url.searchParams.set("currency", "HKD");
+      url.searchParams.set("hl", "zh-tw");
+      url.searchParams.set("gl", "hk");
+      url.searchParams.set("type", "1");
+      url.searchParams.set("travel_duration", dur);
+      if (month) url.searchParams.set("month", month);
+      url.searchParams.set("api_key", SERPAPI_KEY);
+      const res = await fetch(url);
+      if (!res.ok) return;
+      const json = await res.json();
+      if (Array.isArray(json.destinations)) rows.push(...json.destinations);
+    } catch (err) {
+      console.warn(`[serpapi] ${origin} dur=${dur} month=${month ?? "any"} failed:`, err.message);
+    }
+  });
   return rows;
 }
 
@@ -316,6 +339,7 @@ async function main() {
   }
 
   const todayIso = new Date().toISOString().slice(0, 10);
+  const minDepartIso = getMinDepartIso(2); // Exclude departed / <48h imminent spike fares
   const fetchedAt = new Date().toISOString();
 
   for (const origin of HUBS) {
@@ -370,7 +394,7 @@ async function main() {
       if (!meta || !r.price || !r.departure_at || !r.return_at) continue;
       const departDate = String(r.departure_at).slice(0, 10);
       const returnDate = String(r.return_at).slice(0, 10);
-      if (departDate < todayIso || returnDate <= departDate) continue;
+      if (departDate < minDepartIso || returnDate <= departDate) continue;
 
       const chip = makeChip({
         departDate,
@@ -389,7 +413,7 @@ async function main() {
     for (const row of serpRows) {
       const destCode = (row.destination_airport?.code || "").toUpperCase();
       if (!destCode || !row.flight_price || !row.start_date || !row.end_date) continue;
-      if (row.start_date < todayIso || row.end_date <= row.start_date) continue;
+      if (row.start_date < minDepartIso || row.end_date <= row.start_date) continue;
 
       const lng = row.gps_coordinates?.longitude ?? DEST_META[destCode]?.coords[0] ?? 120;
       const lat = row.gps_coordinates?.latitude ?? DEST_META[destCode]?.coords[1] ?? 25;

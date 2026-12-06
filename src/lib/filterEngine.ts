@@ -23,6 +23,7 @@ export interface FilterState {
   includeBag20kg: boolean;
   noRedEye: boolean;
   stealsOnly: boolean;
+  googleOnly: boolean;
   sort: SortOption;
 }
 
@@ -40,6 +41,7 @@ export const DEFAULT_FILTERS: FilterState = {
   includeBag20kg: false,
   noRedEye: false,
   stealsOnly: false,
+  googleOnly: false,
   sort: "deal_score_desc",
 };
 
@@ -61,6 +63,10 @@ export function chipEffectivePrice(chip: FareDateChip, includeBag: boolean): num
 export function evaluateDeals(deals: RouteDeal[], f: FilterState): EvaluatedDeal[] {
   const q = f.query.trim().toLowerCase();
   const results: EvaluatedDeal[] = [];
+  // Exclude departed / <48h imminent spike fares so stale snapshot dates never mislead users
+  const minDateObj = new Date();
+  minDateObj.setUTCDate(minDateObj.getUTCDate() + 2);
+  const minDepartIso = minDateObj.toISOString().slice(0, 10);
 
   for (const deal of deals) {
     // 1. Region filter
@@ -74,6 +80,8 @@ export function evaluateDeals(deals: RouteDeal[], f: FilterState): EvaluatedDeal
 
     // 3. Filter chips
     const matchingChips = deal.chips.filter((chip) => {
+      if (chip.departDate < minDepartIso) return false;
+      if (f.googleOnly && chip.source !== "google") return false;
       if (f.directOnly && chip.stops > 0) return false;
       if (f.carrier !== "all" && chip.carrierType !== f.carrier) return false;
       if (f.noRedEye && chip.isRedEye) return false;
@@ -166,6 +174,7 @@ export function serializeFiltersToQuery(
   if (f.includeBag20kg) params.set("bag", "1");
   if (f.noRedEye) params.set("nre", "1");
   if (f.stealsOnly) params.set("z", "1");
+  if (f.googleOnly) params.set("gf", "1");
   if (f.sort !== DEFAULT_FILTERS.sort) params.set("sort", f.sort);
   if (extras?.view && extras.view !== "grid") params.set("view", extras.view);
   if (extras?.currency && extras.currency !== "HKD") params.set("cur", extras.currency);
@@ -230,6 +239,7 @@ export function parseFiltersFromSearchParams(sp: URLSearchParams): FilterState {
     includeBag20kg: sp.get("bag") === "1",
     noRedEye: sp.get("nre") === "1",
     stealsOnly: sp.get("z") === "1",
+    googleOnly: sp.get("gf") === "1",
     sort,
   };
 }

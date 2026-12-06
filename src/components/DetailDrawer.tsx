@@ -366,23 +366,37 @@ export function DetailDrawer({
               </div>
             </div>
 
+            {activeChip.source === "ota" && (
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                {isZh
+                  ? "此票價來自第三方 OTA 快取（如 Trip.com / Skyscanner），Google Flights 實時票價或有差異。"
+                  : "Fare sourced from third-party OTA cache (e.g. Trip.com / Skyscanner); live Google Flights pricing may differ."}
+              </p>
+            )}
+
             <div className="grid grid-cols-2 gap-2 pt-1">
-              {bookingLinks.map((link) => (
-                <a
-                  key={link.id}
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition active:scale-[0.98] ${
-                    link.id === "google"
-                      ? "bg-blue-600 hover:bg-blue-700 text-white"
-                      : "border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:border-zinc-400 dark:hover:border-zinc-500"
-                  }`}
-                >
-                  <span>{link.label}</span>
-                  <ExternalLink className="h-3.5 w-3.5 opacity-80" />
-                </a>
-              ))}
+              {bookingLinks.map((link) => {
+                const isPrimary =
+                  activeChip.source === "ota"
+                    ? link.id === "trip" || link.id === "skyscanner"
+                    : link.id === "google";
+                return (
+                  <a
+                    key={link.id}
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition active:scale-[0.98] ${
+                      isPrimary
+                        ? "bg-blue-600 hover:bg-blue-700 text-white"
+                        : "border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:border-zinc-400 dark:hover:border-zinc-500"
+                    }`}
+                  >
+                    <span>{link.label}</span>
+                    <ExternalLink className="h-3.5 w-3.5 opacity-80" />
+                  </a>
+                );
+              })}
             </div>
           </div>
 

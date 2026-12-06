@@ -10,6 +10,7 @@ import type { CurrencyCode, Locale, RegionKey, SortOption } from "@/types/flight
 import {
   Briefcase,
   Calendar,
+  CheckCircle2,
   ChevronDown,
   PlaneTakeoff,
   RotateCcw,
@@ -239,6 +240,24 @@ export function FilterBar({
           >
             <TrendingDown className="h-3.5 w-3.5" strokeWidth={1.75} />
             <span>{isZh ? "罕見低價" : "Rare Lows"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onChange({ googleOnly: !filters.googleOnly })}
+            title={
+              isZh
+                ? "只顯示直接來自 Google Flights 的驗證票價"
+                : "Show only Google Flights-verified fares"
+            }
+            className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-full border text-xs font-medium transition shrink-0 cursor-pointer active:scale-[0.98] ${
+              filters.googleOnly
+                ? "border-blue-600 bg-blue-600/10 text-blue-700 dark:text-blue-400"
+                : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700"
+            }`}
+          >
+            <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <span>{isZh ? "Google 驗證" : "Google Verified"}</span>
           </button>
 
           {onWatchlistOnlyToggle && (watchedCount > 0 || watchlistOnly) && (
