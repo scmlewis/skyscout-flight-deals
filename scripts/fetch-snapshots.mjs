@@ -39,8 +39,9 @@ if (fs.existsSync(envLocalPath)) {
 const SERPAPI_KEY = process.env.SERPAPI_KEY || "";
 const TRAVELPAYOUTS_TOKEN = process.env.TRAVELPAYOUTS_TOKEN || "";
 const HUBS = ["HKG", "SZX"];
-const SERPAPI_DURATIONS = ["1", "2", "3"]; // weekend, 1 week, 2 weeks
-const SERPAPI_MONTH_SWEEP_COUNT = Number(process.env.SERPAPI_MONTH_SWEEP || "5"); // next 5 upcoming months
+// Quota-safe defaults: <= 3 SerpApi calls/day (~90/mo), fitting comfortably inside the 100/mo free tier
+const SERPAPI_MONTHLY_BUDGET = Number(process.env.SERPAPI_MONTHLY_BUDGET || "90");
+const GOOGLE_CHIP_CARRY_DAYS = 5; // Keep valid Google Flights chips for up to 5 days as months rotate
 
 function getUpcomingMonthNumbers(count = 5) {
   const now = new Date();
@@ -50,6 +51,12 @@ function getUpcomingMonthNumbers(count = 5) {
     months.push(String(d.getUTCMonth() + 1)); // SerpApi google_travel_explore uses 1..12
   }
   return months;
+}
+
+function getDayOfYear() {
+  const now = new Date();
+  const start = Date.UTC(now.getUTCFullYear(), 0, 0);
+  return Math.floor((Date.now() - start) / 86400000);
 }
 
 function getMinDepartIso(leadDays = 2) {
@@ -193,17 +200,35 @@ async function runPool(items, concurrency, fn) {
   return results;
 }
 
-async function fetchSerpApi(origin) {
+/**
+ * Rotating quota-safe SerpApi sweep:
+ * - HKG: 2 calls/day (1 general 1-week explore + 1 rotating upcoming month across 5 months)
+ * - SZX: 1 call/day (rotating upcoming month across 5 months)
+ * Total: 3 calls/day (~90/mo) with hard SERPAPI_MONTHLY_BUDGET guardrail.
+ */
+async function fetchSerpApi(origin, budgetState) {
   if (!SERPAPI_KEY) return [];
-  const rows = [];
-  const monthNumbers = getUpcomingMonthNumbers(SERPAPI_MONTH_SWEEP_COUNT);
-  // Query 3 duration buckets (any month) + next N individual months (1-week default) for broad Google Flights coverage
-  const queries = [
-    ...SERPAPI_DURATIONS.map((dur) => ({ dur, month: null })),
-    ...monthNumbers.map((month) => ({ dur: "2", month })),
-  ];
+  const monthNumbers = getUpcomingMonthNumbers(5);
+  const dayIdx = getDayOfYear();
+  const rotatingMonth = monthNumbers[dayIdx % monthNumbers.length];
+  const rotatingDuration = ["1", "2", "3"][dayIdx % 3];
 
-  await runPool(queries, 4, async ({ dur, month }) => {
+  const queries =
+    origin === "HKG"
+      ? [
+          { dur: rotatingDuration, month: null },
+          { dur: "2", month: rotatingMonth },
+        ]
+      : [{ dur: "2", month: rotatingMonth }];
+
+  const rows = [];
+  for (const { dur, month } of queries) {
+    if (budgetState.used >= SERPAPI_MONTHLY_BUDGET) {
+      console.log(
+        `  [serpapi] Monthly budget reached (${budgetState.used}/${SERPAPI_MONTHLY_BUDGET}). Skipping ${origin} dur=${dur} month=${month ?? "any"}.`
+      );
+      break;
+    }
     try {
       const url = new URL("https://serpapi.com/search.json");
       url.searchParams.set("engine", "google_travel_explore");
@@ -216,13 +241,17 @@ async function fetchSerpApi(origin) {
       if (month) url.searchParams.set("month", month);
       url.searchParams.set("api_key", SERPAPI_KEY);
       const res = await fetch(url);
-      if (!res.ok) return;
+      budgetState.used += 1;
+      if (!res.ok) {
+        console.warn(`[serpapi] ${origin} HTTP ${res.status}`);
+        continue;
+      }
       const json = await res.json();
       if (Array.isArray(json.destinations)) rows.push(...json.destinations);
     } catch (err) {
       console.warn(`[serpapi] ${origin} dur=${dur} month=${month ?? "any"} failed:`, err.message);
     }
-  });
+  }
   return rows;
 }
 
@@ -339,18 +368,66 @@ async function main() {
   }
 
   const todayIso = new Date().toISOString().slice(0, 10);
+  const currentMonthKey = todayIso.slice(0, 7); // YYYY-MM
   const minDepartIso = getMinDepartIso(2); // Exclude departed / <48h imminent spike fares
   const fetchedAt = new Date().toISOString();
+
+  // Track monthly SerpApi usage inside history.json under _serpapiUsage
+  if (!history._serpapiUsage || typeof history._serpapiUsage !== "object") {
+    history._serpapiUsage = {};
+  }
+  const budgetState = {
+    used: Number(history._serpapiUsage[currentMonthKey] || 0),
+  };
+  console.log(
+    `SerpApi monthly usage (${currentMonthKey}): ${budgetState.used}/${SERPAPI_MONTHLY_BUDGET}`
+  );
 
   for (const origin of HUBS) {
     console.log(`\nFetching ${origin}...`);
     const [serpRows, tpRows] = await Promise.all([
-      fetchSerpApi(origin),
+      fetchSerpApi(origin, budgetState),
       fetchTravelpayoutsForOrigin(origin),
     ]);
     console.log(`  SerpApi rows: ${serpRows.length} | Travelpayouts rows: ${tpRows.length}`);
 
     const dealMap = new Map();
+
+    // Helper: load previously cached Google Flights chips (up to GOOGLE_CHIP_CARRY_DAYS old)
+    const prevSnapshotPath = path.join(SNAPSHOT_DIR, `${origin}.json`);
+    const prevGoogleChipsByDest = new Map();
+    if (fs.existsSync(prevSnapshotPath)) {
+      try {
+        const prevSnap = JSON.parse(fs.readFileSync(prevSnapshotPath, "utf8"));
+        const snapAgeDays =
+          (Date.now() - new Date(prevSnap.fetchedAt || 0).getTime()) / 86400000;
+        if (snapAgeDays <= GOOGLE_CHIP_CARRY_DAYS && Array.isArray(prevSnap.deals)) {
+          for (const d of prevSnap.deals) {
+            const gChips = (d.chips || []).filter(
+              (c) => c.source === "google" && c.departDate >= minDepartIso
+            );
+            if (gChips.length > 0) {
+              prevGoogleChipsByDest.set(d.destination, {
+                chips: gChips,
+                imageUrl: d.imageUrl,
+                meta: {
+                  cityZh: d.cityZh,
+                  cityEn: d.cityEn,
+                  countryZh: d.countryZh,
+                  countryEn: d.countryEn,
+                  region: d.region,
+                  coords: d.coords,
+                  medianHkd: d.median90dHkd,
+                  mins: d.bestFlightMinutes,
+                },
+              });
+            }
+          }
+        }
+      } catch {
+        // ignore corrupt prior snapshot
+      }
+    }
 
     const upsertChip = (destCode, meta, chip, imageUrl) => {
       let deal = dealMap.get(destCode);
@@ -407,6 +484,18 @@ async function main() {
         source: "ota",
       });
       upsertChip(destCode, meta, chip);
+    }
+
+    // 1.5. Carry forward recent Google Flights chips (up to 5 days old) so rotating monthly sweeps keep full multi-month Google coverage
+    for (const [destCode, prevEntry] of prevGoogleChipsByDest.entries()) {
+      for (const chip of prevEntry.chips) {
+        upsertChip(destCode, prevEntry.meta, chip, prevEntry.imageUrl);
+        const deal = dealMap.get(destCode);
+        if (prevEntry.imageUrl && !deal.imageUrl) {
+          deal.imageUrl = prevEntry.imageUrl;
+        }
+        deal._chipMap.set(`${chip.departDate}-${chip.returnDate}`, chip);
+      }
     }
 
     // 2. Ingest SerpApi rows (overrides same-date Travelpayouts with exact Google Flights price + discovers new cities)
@@ -533,8 +622,11 @@ async function main() {
     console.log(`  Wrote ${outPath} (${deals.length} routes, ${totalChips} date chips, source=${source})`);
   }
 
+  history._serpapiUsage[currentMonthKey] = budgetState.used;
   fs.writeFileSync(historyPath, JSON.stringify(history), "utf8");
-  console.log(`\nUpdated ${historyPath} (${Object.keys(history).length} tracked routes).`);
+  console.log(
+    `\nUpdated ${historyPath} (${Object.keys(history).length - 1} tracked routes). SerpApi usage (${currentMonthKey}): ${budgetState.used}/${SERPAPI_MONTHLY_BUDGET}.`
+  );
 }
 
 main().catch((err) => {
