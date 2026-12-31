@@ -44,8 +44,9 @@ export function formatShortDate(iso: string, locale: Locale): string {
 
 export function formatMonthHeading(yyyyMm: string, locale: Locale): string {
   const [y, m] = yyyyMm.split("-").map(Number);
+  const currentYear = new Date().getUTCFullYear();
   if (locale === "zh-HK") {
-    return y === 2026 ? `${m}月` : `${String(y).slice(2)}/${m}月`;
+    return y === currentYear ? `${m}月` : `${String(y).slice(2)}/${m}月`;
   }
   return `${MONTHS_EN[m - 1]} ${String(y).slice(2)}`;
 }

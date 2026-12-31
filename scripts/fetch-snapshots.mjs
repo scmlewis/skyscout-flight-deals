@@ -3,7 +3,7 @@
  * Daily Snapshot Fetcher for SkyScout (HKG + SZX)
  *
  * Combines:
- *  1. SerpApi google_travel_explore (3 trip durations: weekend, 1w, 2w) -> 6 calls/day (~180/mo)
+ *  1. SerpApi google_travel_explore (3 calls/day rotating sweep, ~90/mo hard cap)
  *  2. Travelpayouts v3 prices_for_dates (broad 1000 + targeted long-haul) -> FREE
  *  3. Travelpayouts v1 prices/calendar across next 5 months for curated global routes -> FREE
  *
@@ -319,7 +319,7 @@ async function fetchTravelpayoutsForOrigin(origin) {
   return rows;
 }
 
-function makeChip({ departDate, returnDate, price, airlineCode, airlineName, stops, flightMinutes, medianHkd, source }) {
+function makeChip({ departDate, returnDate, price, airlineCode, airlineName, stops, flightMinutes, medianHkd, source, seenAt }) {
   const code = (airlineCode || "CX").toUpperCase();
   const bagFee20kgHkd = LCC_BAG_FEES[code] ?? 0;
   const carrierType = bagFee20kgHkd > 0 ? "LCC" : "FSC";
@@ -338,6 +338,7 @@ function makeChip({ departDate, returnDate, price, airlineCode, airlineName, sto
     tier: classifyTier(price, medianHkd),
     holidayTag: matchHolidayTag(departDate, returnDate),
     ...(source ? { source } : {}),
+    ...(seenAt ? { seenAt } : {}),
   };
 }
 
@@ -393,19 +394,24 @@ async function main() {
 
     const dealMap = new Map();
 
-    // Helper: load previously cached Google Flights chips (up to GOOGLE_CHIP_CARRY_DAYS old)
+    // Helper: load previously cached Google Flights chips whose individual seenAt is <= GOOGLE_CHIP_CARRY_DAYS old
     const prevSnapshotPath = path.join(SNAPSHOT_DIR, `${origin}.json`);
     const prevGoogleChipsByDest = new Map();
     if (fs.existsSync(prevSnapshotPath)) {
       try {
         const prevSnap = JSON.parse(fs.readFileSync(prevSnapshotPath, "utf8"));
-        const snapAgeDays =
-          (Date.now() - new Date(prevSnap.fetchedAt || 0).getTime()) / 86400000;
-        if (snapAgeDays <= GOOGLE_CHIP_CARRY_DAYS && Array.isArray(prevSnap.deals)) {
+        const fallbackSeenAt = String(prevSnap.fetchedAt || "").slice(0, 10) || todayIso;
+        if (Array.isArray(prevSnap.deals)) {
           for (const d of prevSnap.deals) {
-            const gChips = (d.chips || []).filter(
-              (c) => c.source === "google" && c.departDate >= minDepartIso
-            );
+            const gChips = (d.chips || [])
+              .filter((c) => {
+                if (c.source !== "google" || c.departDate < minDepartIso) return false;
+                const chipSeenIso = c.seenAt || fallbackSeenAt;
+                const chipAgeDays =
+                  (Date.now() - new Date(`${chipSeenIso}T00:00:00Z`).getTime()) / 86400000;
+                return Number.isFinite(chipAgeDays) && chipAgeDays <= GOOGLE_CHIP_CARRY_DAYS;
+              })
+              .map((c) => (c.seenAt ? c : { ...c, seenAt: fallbackSeenAt }));
             if (gChips.length > 0) {
               prevGoogleChipsByDest.set(d.destination, {
                 chips: gChips,
@@ -527,6 +533,7 @@ async function main() {
         flightMinutes: row.flight_duration || meta.mins,
         medianHkd: meta.medianHkd,
         source: "google",
+        seenAt: todayIso,
       });
 
       upsertChip(destCode, meta, chip, row.thumbnail);
@@ -539,14 +546,30 @@ async function main() {
     }
 
     // Finalize deals + update 90-day history
+    const MAX_CHIPS_PER_ROUTE = 48;
     const deals = [];
     let totalChips = 0;
+    let hasAnyGoogleChip = false;
+    let hasAnyOtaChip = false;
     for (const deal of dealMap.values()) {
-      // Keep up to 48 best/spread chips per destination sorted by departDate
-      const allChips = Array.from(deal._chipMap.values()).sort((a, b) =>
-        a.departDate.localeCompare(b.departDate)
-      );
-      if (allChips.length === 0) continue;
+      const rawChips = Array.from(deal._chipMap.values());
+      if (rawChips.length === 0) continue;
+
+      // Keep up to 48 chips per route: always keep Google & holiday chips, then cheapest remaining
+      let allChips = rawChips;
+      if (rawChips.length > MAX_CHIPS_PER_ROUTE) {
+        const priority = rawChips.filter((c) => c.source === "google" || Boolean(c.holidayTag));
+        const rest = rawChips
+          .filter((c) => c.source !== "google" && !c.holidayTag)
+          .sort((a, b) => a.basePriceHkd - b.basePriceHkd);
+        allChips = [...priority, ...rest].slice(0, MAX_CHIPS_PER_ROUTE);
+      }
+      allChips.sort((a, b) => a.departDate.localeCompare(b.departDate));
+
+      for (const c of allChips) {
+        if (c.source === "google") hasAnyGoogleChip = true;
+        else hasAnyOtaChip = true;
+      }
 
       const lowest = Math.min(...allChips.map((c) => c.basePriceHkd));
       const routeId = deal.id;
@@ -599,9 +622,9 @@ async function main() {
     }
 
     const source =
-      serpRows.length > 0 && tpRows.length > 0
+      hasAnyGoogleChip && hasAnyOtaChip
         ? "hybrid"
-        : serpRows.length > 0
+        : hasAnyGoogleChip
           ? "serpapi"
           : "travelpayouts";
 

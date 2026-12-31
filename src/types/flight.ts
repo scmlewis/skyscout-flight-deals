@@ -49,6 +49,7 @@ export interface FareDateChip {
   tier: PriceTier;
   holidayTag?: string; // e.g. "christmas", "cny", "easter", "ching_ming", "labour_day"
   source?: "google" | "ota";
+  seenAt?: string; // YYYY-MM-DD when this chip was originally fetched
 }
 
 export interface PriceHistoryPoint {

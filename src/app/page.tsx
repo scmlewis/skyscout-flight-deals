@@ -1,7 +1,13 @@
 import { Suspense } from "react";
 import { FlightDealsApp } from "@/components/FlightDealsApp";
+import { fetchDealsWithFallback } from "@/lib/providers/flightProvider";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const [hkg, szx] = await Promise.all([
+    fetchDealsWithFallback("HKG"),
+    fetchDealsWithFallback("SZX"),
+  ]);
+
   return (
     <Suspense
       fallback={
@@ -10,7 +16,7 @@ export default function HomePage() {
         </div>
       }
     >
-      <FlightDealsApp />
+      <FlightDealsApp initialSnapshots={{ HKG: hkg, SZX: szx }} />
     </Suspense>
   );
 }

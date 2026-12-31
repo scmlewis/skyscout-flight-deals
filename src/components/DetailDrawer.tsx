@@ -61,12 +61,13 @@ export function DetailDrawer({
   }, [item, initialChip]);
 
   useEffect(() => {
+    if (!item) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [item, onClose]);
 
   // Lock background scroll while drawer is open (prevents iOS background scroll bleed)
   useEffect(() => {

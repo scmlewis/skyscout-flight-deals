@@ -10,9 +10,9 @@ A fast, multi-origin flight fare tracker and holiday trip planner built for Hong
 
 ## ✨ 主要功能 | Key Features
 
-- **多出發機場及多貨幣支援 | Multi-Origin & Multi-Currency**
-  - 一鍵切換 **HKG（香港）、MFM（澳門）、SZX（深圳）、CAN（廣州）、TPE（台北）、SIN（新加坡）**，支援 `HKD`、`MOP`、`TWD`、`SGD`、`USD`、`JPY` 換算。
-  - Instant switching across 6 GBA & APAC hubs with live currency conversion.
+- **港深雙機場及多貨幣支援 | HKG × SZX Dual-Hub & Multi-Currency**
+  - 一鍵切換 **HKG（香港）** 及 **SZX（深圳）**，詳情抽屜內置雙機場即時票價對比，支援 `HKD`、`CNY`、`MOP`、`TWD`、`SGD`、`USD`、`JPY` 換算。
+  - Instant switching and side-by-side fare comparison between **HKG (Hong Kong)** and **SZX (Shenzhen)** with live multi-currency conversion.
 - **連 20kg 寄艙行李真實價 | True-Cost +20kg Baggage Toggle**
   - 動態為廉航（LCC）加入 20kg 來回寄艙行李估算費用，與傳統航空（FSC）作公平比較。
   - Dynamically adds estimated roundtrip 20kg checked-bag fees to low-cost carriers for apples-to-apples comparison against full-service airlines.
@@ -36,7 +36,7 @@ A fast, multi-origin flight fare tracker and holiday trip planner built for Hong
 - **Styling**: Tailwind CSS v4 (Zinc monochrome + International Cobalt palette)
 - **Map**: Leaflet + Esri World Dark/Light Gray Canvas (dynamically loaded)
 - **Icons & Flags**: Lucide React + circular SVG country flags
-- **Deployment**: Vercel (Static `/` + Serverless `/api/deals` & daily `/api/cron/refresh`)
+- **Deployment**: Vercel (SSR `/` + Serverless `/api/deals`) + GitHub Actions daily snapshot pipeline (`.github/workflows/daily-snapshot.yml`, `02:00 UTC` / `10:00 HKT`)
 
 ---
 
@@ -60,9 +60,9 @@ Without an API key, the app runs in **Demo Fares** mode. Copy `.env.example` to 
 
 | Variable | Description / 說明 |
 |---|---|
-| `SERPAPI_KEY` | *(建議 / Recommended)* 連接 SerpApi `google_travel_explore`，涵蓋香港快運、大灣區航空、國泰等，票價與 Google Flights 一致。 |
-| `TRAVELPAYOUTS_TOKEN` | *(免費入門 / Free Starter)* 連接 Travelpayouts / Aviasales v3 實時快取票價。 |
-| `CRON_SECRET` | *(選填 / Optional)* 保護每日定時更新端點 `/api/cron/refresh`（`vercel.json` 預設每日 `02:00 UTC` 執行）。 |
+| `SERPAPI_KEY` | *(建議 / Recommended)* 僅於 GitHub Actions 離線每日快照使用（每日 3 次輪換掃描、每月上限 90 次），確保 0 運行時額度消耗。 |
+| `TRAVELPAYOUTS_TOKEN` | *(免費 / Free)* 連接 Travelpayouts / Aviasales v3 及 5 個月日曆票價，與 Google Flights 數據合併顯示。 |
+| `SERPAPI_MONTHLY_BUDGET` | *(選填 / Optional)* 每月 SerpApi 硬上限（預設 `90`）。 |
 
 ---
 

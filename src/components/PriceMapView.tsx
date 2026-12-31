@@ -119,6 +119,8 @@ export function PriceMapView({
   const tileGroupRef = useRef<LeafletNS.LayerGroup | null>(null);
   const overlayGroupRef = useRef<LeafletNS.LayerGroup | null>(null);
   const arcLayersRef = useRef<Map<string, LeafletNS.Polyline>>(new Map());
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
 
   const [mapReady, setMapReady] = useState(false);
   const [focus, setFocus] = useState<MapFocus>("apac");
@@ -308,10 +310,10 @@ export function PriceMapView({
 
       marker.on("click", () => {
         setHoveredId(null);
-        onSelect(item);
+        onSelectRef.current(item);
       });
     }
-  }, [items, origin, currency, isZh, theme, mapReady, onSelect]);
+  }, [items, origin, currency, isZh, theme, mapReady]);
 
   const flyToFocus = (key: MapFocus) => {
     setFocus(key);

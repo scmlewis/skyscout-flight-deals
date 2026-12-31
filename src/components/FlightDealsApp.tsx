@@ -21,7 +21,7 @@ import { DetailDrawer } from "@/components/DetailDrawer";
 import { AboutModal } from "@/components/AboutModal";
 import { PriceMapView } from "@/components/PriceMapView";
 import { LeaveOptimizerView } from "@/components/LeaveOptimizerView";
-import type { DataSourceMode } from "@/lib/providers/flightProvider";
+import type { DataSourceMode, DealsFetchResult } from "@/lib/providers/flightProvider";
 import type {
   CurrencyCode,
   FareDateChip,
@@ -40,7 +40,11 @@ const CURRENCY_KEY = "skyscout-currency-v1";
 const VALID_CURRENCIES: CurrencyCode[] = ["HKD", "CNY", "MOP", "TWD", "SGD", "USD", "JPY"];
 const VALID_VIEWS: ViewMode[] = ["grid", "map", "leave"];
 
-export function FlightDealsApp() {
+interface FlightDealsAppProps {
+  initialSnapshots?: Partial<Record<OriginCode, DealsFetchResult>>;
+}
+
+export function FlightDealsApp({ initialSnapshots }: FlightDealsAppProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -74,11 +78,25 @@ export function FlightDealsApp() {
     source: DataSourceMode;
     fetchedAt?: string;
     deals: RouteDeal[];
-  } | null>(null);
+  } | null>(() => {
+    const snap = initialSnapshots?.[filters.origin];
+    return snap
+      ? {
+          origin: snap.origin,
+          source: snap.source,
+          fetchedAt: snap.fetchedAt,
+          deals: snap.deals,
+        }
+      : null;
+  });
   const [altHubDeals, setAltHubDeals] = useState<{
     origin: OriginCode;
     deals: RouteDeal[];
-  } | null>(null);
+  } | null>(() => {
+    const altOrigin: OriginCode = filters.origin === "HKG" ? "SZX" : "HKG";
+    const snap = initialSnapshots?.[altOrigin];
+    return snap ? { origin: altOrigin, deals: snap.deals } : null;
+  });
 
   const isZh = locale === "zh-HK";
 
@@ -130,49 +148,64 @@ export function FlightDealsApp() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Background check against /api/deals (serves fresh static snapshot or live API)
+  // Sync origin + alt-hub snapshots (uses SSR-provided snapshots immediately, fetches /api/deals only if missing)
   useEffect(() => {
     let active = true;
     const altOrigin: OriginCode = filters.origin === "HKG" ? "SZX" : "HKG";
 
-    fetch(`/api/deals?origin=${filters.origin}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then(
-        (
-          data: {
-            origin: string;
-            source: DataSourceMode;
-            fetchedAt?: string;
-            deals: RouteDeal[];
-          } | null
-        ) => {
-          if (!active || !data || !data.deals) return;
-          setLiveDealsOverride({
-            origin: data.origin,
-            source: data.source,
-            fetchedAt: data.fetchedAt,
-            deals: data.deals,
-          });
-        }
-      )
-      .catch(() => {
-        // stay on local snapshot
+    const ssrPrimary = initialSnapshots?.[filters.origin];
+    if (ssrPrimary) {
+      setLiveDealsOverride({
+        origin: ssrPrimary.origin,
+        source: ssrPrimary.source,
+        fetchedAt: ssrPrimary.fetchedAt,
+        deals: ssrPrimary.deals,
       });
+    } else {
+      fetch(`/api/deals?origin=${filters.origin}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then(
+          (
+            data: {
+              origin: string;
+              source: DataSourceMode;
+              fetchedAt?: string;
+              deals: RouteDeal[];
+            } | null
+          ) => {
+            if (!active || !data || !data.deals) return;
+            setLiveDealsOverride({
+              origin: data.origin,
+              source: data.source,
+              fetchedAt: data.fetchedAt,
+              deals: data.deals,
+            });
+          }
+        )
+        .catch(() => {
+          // stay on local snapshot
+        });
+    }
 
-    fetch(`/api/deals?origin=${altOrigin}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { origin: OriginCode; deals: RouteDeal[] } | null) => {
-        if (!active || !data || !data.deals) return;
-        setAltHubDeals({ origin: altOrigin, deals: data.deals });
-      })
-      .catch(() => {
-        // ignore alt hub fetch errors
-      });
+    const ssrAlt = initialSnapshots?.[altOrigin];
+    if (ssrAlt) {
+      setAltHubDeals({ origin: altOrigin, deals: ssrAlt.deals });
+    } else {
+      fetch(`/api/deals?origin=${altOrigin}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data: { origin: OriginCode; deals: RouteDeal[] } | null) => {
+          if (!active || !data || !data.deals) return;
+          setAltHubDeals({ origin: altOrigin, deals: data.deals });
+        })
+        .catch(() => {
+          // ignore alt hub fetch errors
+        });
+    }
 
     return () => {
       active = false;
     };
-  }, [filters.origin]);
+  }, [filters.origin, initialSnapshots]);
 
   const showToast = (msg: string) => {
     setToast(msg);
